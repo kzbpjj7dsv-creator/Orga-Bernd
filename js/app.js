@@ -1,11 +1,11 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js';
-import { MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js';
-import { berndSVG } from './bernd.js';
-import { makeMehr } from './mehr.js';
-import { makeMehr2 } from './mehr2.js';
-import { planeWoche } from './planer.js';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=15';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=15';
+import { berndSVG } from './bernd.js?v=15';
+import { makeMehr } from './mehr.js?v=15';
+import { makeMehr2 } from './mehr2.js?v=15';
+import { planeWoche } from './planer.js?v=15';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -762,6 +762,7 @@ function Einstellungen({ st, api }) {
     <${KalAbo} st=${st} api=${api} />
     <span class="tiny b">AUSSEHEN</span>
     <div class="card" style="padding:2px 14px"><label class="field">Nachtmodus<select value=${s.nachtmodus || 'sonnenuntergang'} onChange=${e => set({ nachtmodus: e.target.value })}><option value="sonnenuntergang">automatisch abends</option><option value="immer">immer</option><option value="nie">nie</option></select></label></div>
+    <div class="tiny" style="text-align:center;padding:6px 0">App-Version ${APP_VERSION}</div>
   </div>`;
 }
 

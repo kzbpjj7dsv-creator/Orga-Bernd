@@ -1,3 +1,4 @@
+export const APP_VERSION = 15;
 // Startdaten aus Studienverlaufsplan (Modulhandbuch 02/2026) und BPO Anlage 4 (inkl. Änderung 41/2025)
 // Schwerpunkt Pädagogik. gewicht = Gewicht für die Gesamtnote; benotet=false -> "bestanden/nicht bestanden".
 export const MODULE_SEED = [
