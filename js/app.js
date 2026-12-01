@@ -421,89 +421,110 @@ function TaskDetail({ t, api }) {
 }
 
 // ---------------- Kalender ----------------
-function Kalender({ st, api }) {
-  const [view, setView] = useState('Woche'); const [ref, setRef] = useState(new Date()); const [sel, setSel] = useState(null);
+function Kalender({ st, api, datum, ansicht }) {
+  const start = datum && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? new Date(datum + 'T12:00') : new Date();
+  const [view, setViewS] = useState(ansicht === 'woche' ? 'Woche' : ansicht === 'monat' ? 'Monat' : (localStorage.getItem('kal_view') || 'Monat'));
+  const [ref, setRef] = useState(start); const [selDay, setSelDay] = useState(start); const [selEv, setSelEv] = useState(null);
+  const merke = (d, v = view) => history.replaceState(null, '', `#/kalender/${isoDate(d)}/${v === 'Woche' ? 'woche' : 'monat'}`);
+  const setView = v => { setViewS(v); localStorage.setItem('kal_view', v); merke(selDay, v); };
+  const waehle = d => { setSelDay(d); setSelEv(null); merke(d); };
   const H = window.innerWidth >= 768 ? 26 : 17;
   const mon = mondayOf(ref); const days = [...Array(7)].map((_, i) => addDays(mon, i));
   const evs = useMemo(() => expand(st.events, addDays(mon, -31), addDays(mon, 45)), [st.events, ref]);
-  const del = async e => { if (e._rep ? confirm('Ganze Serie löschen?') : confirm('Eintrag löschen?')) { await api.remove('events', e.id, 'events'); setSel(null); } };
-  const month = useMemo(() => {
-    const first = new Date(ref.getFullYear(), ref.getMonth(), 1); const start = mondayOf(first);
-    return [...Array(42)].map((_, i) => addDays(start, i));
-  }, [ref]);
-  const shift = n => setRef(view === 'Woche' ? addDays(ref, 7 * n) : new Date(ref.getFullYear(), ref.getMonth() + n, 1));
-  const selDay = sel?.day || new Date();
-  return html`<div class="hero"><div class="between"><h1>Kalender</h1><a href="#/eintrag" aria-label="Eintrag hinzufügen" style="width:44px;height:44px;border-radius:22px;background:var(--t-stud);display:flex;align-items:center;justify-content:center"><${Icon} n="plus" color="#fff" /></a></div>
+  const del = async e => { if (e._rep ? confirm('Ganze Serie löschen?') : confirm('Eintrag löschen?')) { await api.remove('events', e.id, 'events'); setSelEv(null); } };
+  const month = useMemo(() => { const first = new Date(ref.getFullYear(), ref.getMonth(), 1); const s0 = mondayOf(first); return [...Array(42)].map((_, i) => addDays(s0, i)); }, [ref]);
+  const shift = n => { const r = view === 'Woche' ? addDays(ref, 7 * n) : new Date(ref.getFullYear(), ref.getMonth() + n, 1); setRef(r); };
+  const name = e => e.titel || EVENT_TYPEN[e.typ]?.label || 'Termin';
+  const amTag = d => { const ds = dayStart(d), de = addDays(ds, 1); return evs.filter(e => e._e > ds && e._s < de).sort((a, b) => (b.ganztags ? 1 : 0) - (a.ganztags ? 1 : 0) || a._s - b._s); };
+  const neuLink = '#/eintrag/' + isoDate(selDay);
+  return html`<div class="hero"><div class="between"><h1>Kalender</h1><a href=${neuLink} aria-label="Eintrag hinzufügen" style="width:44px;height:44px;border-radius:22px;background:var(--t-stud);display:flex;align-items:center;justify-content:center"><${Icon} n="plus" color="#fff" /></a></div>
     <div class="seg">${['Monat', 'Woche'].map(v => html`<button class=${view === v ? 'on' : ''} onClick=${() => setView(v)}>${v}</button>`)}</div>
-    <div class="between"><button class="back" onClick=${() => shift(-1)}>‹ zurück</button><span class="b small">${view === 'Woche' ? `${days[0].getDate()}. – ${days[6].getDate()}. ${MON[days[6].getMonth()]} ${days[6].getFullYear()}` : `${MON[ref.getMonth()]} ${ref.getFullYear()}`}</span><button class="back" onClick=${() => shift(1)}>weiter ›</button></div></div>
+    <div class="between"><button class="back" onClick=${() => shift(-1)}>‹ zurück</button>
+      <button class="back b small" onClick=${() => { const t = new Date(); setRef(t); waehle(t); }}>${view === 'Woche' ? `${days[0].getDate()}. – ${days[6].getDate()}. ${MON[days[6].getMonth()]} ${days[6].getFullYear()}` : `${MON[ref.getMonth()]} ${ref.getFullYear()}`}</button>
+      <button class="back" onClick=${() => shift(1)}>weiter ›</button></div></div>
   <div class="content">
   ${view === 'Woche' ? html`<div class="week"><div class="hours">${[0, 6, 12, 18].map(x => html`<div style=${`height:${6 * H}px`}>${pad(x)}</div>`)}</div>
     ${days.map(d => {
-      const ds = dayStart(d), de = addDays(ds, 1); const list = evs.filter(e => e._e > ds && e._s < de);
-      const flag = list.find(e => e.typ === 'abgabe') || list.find(e => e.ganztags);
-      return html`<div class="day"><div class=${'dh' + (sameDay(d, new Date()) ? ' today' : '')} onClick=${() => { setSel({ day: d }); setView('Monat'); setRef(d); }}><small>${WT[d.getDay()]}</small><b>${d.getDate()}</b></div>
-        ${flag ? html`<div class="flag" style=${`background:${EVENT_TYPEN[flag.typ]?.farbe};color:${EVENT_TYPEN[flag.typ]?.text}`}>${flag.typ === 'abgabe' ? 'ABGABE' : ({ uni: 'UNI', urlaub: 'URLAUB', geburtstag: 'GEB.', schule: 'SCHULE' }[flag.typ] || (EVENT_TYPEN[flag.typ]?.label || '').toUpperCase().slice(0, 6))}</div>` : html`<div style="height:16px;margin:3px 0"></div>`}
-        <div class="lane" style=${`height:${24 * H}px`}>${list.filter(e => !e.ganztags).map(e => {
-          const s = Math.max(0, (e._s - ds) / 36e5), en = Math.min(24, (e._e - ds) / 36e5); const t = EVENT_TYPEN[e.typ] || EVENT_TYPEN.privat;
-          return html`<div class="ev" title=${`${e.titel || t.label} ${hm(e._s)}–${hm(e._e)}`} onClick=${() => setSel({ day: d, ev: e })} style=${`top:${s * H}px;height:${Math.max((en - s) * H - 2, 8)}px;background:${t.farbe};color:${t.text}`}>${(e.titel || t.label).slice(0, 8)}</div>`;
+      const list = amTag(d); const ds = dayStart(d); const ganz = list.filter(e => e.ganztags || e.typ === 'abgabe');
+      return html`<div class="day"><div class=${'dh' + (sameDay(d, new Date()) ? ' today' : '') + (sameDay(d, selDay) && !sameDay(d, new Date()) ? ' picked' : '')} onClick=${() => waehle(d)}><small>${WT[d.getDay()]}</small><b>${d.getDate()}</b></div>
+        <div class="allday">${ganz.slice(0, 2).map(e => html`<div class="flag" title=${name(e)} onClick=${() => { waehle(d); setSelEv(e); }} style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</div>`)}${ganz.length > 2 ? html`<div class="tiny" style="text-align:center">+${ganz.length - 2}</div>` : ''}</div>
+        <div class="lane" style=${`height:${24 * H}px`}>${list.filter(e => !e.ganztags && e.typ !== 'abgabe').map(e => {
+          const s0 = Math.max(0, (e._s - ds) / 36e5), en = Math.min(24, (e._e - ds) / 36e5); const t = EVENT_TYPEN[e.typ] || EVENT_TYPEN.privat;
+          return html`<div class="ev" title=${`${name(e)} ${hm(e._s)}–${hm(e._e)}`} onClick=${() => { waehle(d); setSelEv(e); }} style=${`top:${s0 * H}px;height:${Math.max((en - s0) * H - 2, 8)}px;background:${t.farbe};color:${t.text}`}>${name(e)}</div>`;
         })}</div></div>`;
-    })}</div>` : html`<div class="card" style="padding:10px"><div class="month">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => html`<span class="wd">${x}</span>`)}
+    })}</div>` : html`<div class="card" style="padding:8px"><div class="month">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => html`<span class="wd">${x}</span>`)}
     ${month.map(d => {
-      const ds = dayStart(d), de = addDays(ds, 1); const list = evs.filter(e => e._e > ds && e._s < de); const types = [...new Set(list.map(e => e.typ))].slice(0, 4);
-      const inMonth = d.getMonth() === ref.getMonth();
-      return html`<button class=${sameDay(d, selDay) ? 'sel' : ''} style=${inMonth ? '' : 'opacity:.35'} onClick=${() => setSel({ day: d })}>${d.getDate()}<span class="dots">${types.map(t => html`<i style=${`background:${EVENT_TYPEN[t]?.farbe};outline:1px solid #fff`}></i>`)}</span></button>`;
+      const list = amTag(d); const inMonth = d.getMonth() === ref.getMonth(); const max = window.innerWidth >= 768 ? 4 : 3;
+      return html`<button class=${(sameDay(d, selDay) ? 'sel ' : '') + (sameDay(d, new Date()) ? 'heute' : '')} style=${inMonth ? '' : 'opacity:.4'} onClick=${() => waehle(d)}>
+        <span class="dn">${d.getDate()}</span>${list.slice(0, max).map(e => html`<span class="me" style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</span>`)}${list.length > max ? html`<span class="mm">+${list.length - max}</span>` : ''}</button>`;
     })}</div></div>`}
+  <div class="between"><span class="h2">${fmtDate(selDay)}</span><a class="btn small" href=${neuLink}>+ Eintrag an diesem Tag</a></div>
+  ${(() => { const list = amTag(selDay); return list.length ? list.map(e => html`<${EventRow} e=${e} onClick=${() => setSelEv(e)} />`) : html`<div class="card small">Keine Einträge.</div>`; })()}
+  ${selEv && html`<div class="card col"><span class="b">${name(selEv)}</span><span class="small">${selEv.ganztags ? `${fmtDate(selEv._s)}${!sameDay(selEv._s, addDays(selEv._e, -1)) ? ' – ' + fmtDate(addDays(selEv._e, -1)) : ''} · ganztags` : `${fmtDate(selEv._s)} ${hm(selEv._s)}–${hm(selEv._e)}`}${selEv.ort ? ' · ' + selEv.ort : ''}</span>
+    ${selEv.typ === 'erste_hilfe' && html`<a class="btn small" href=${'#/ehkurs/' + selEv.id}>Kurs-Details & Honorar</a>`}${selEv.typ === 'geburtstag' && html`<a class="btn small" href=${'#/geschenk/' + selEv.id}>Geschenkideen</a>`}<button class="btn small ghost" onClick=${() => del(selEv)}>Löschen</button></div>`}
   ${view === 'Woche' ? html`<div class="legend">${['dienst', 'ruhezeit', 'arbeitsphase', 'uni', 'schule', 'online', 'erste_hilfe', 'privat'].map(k => html`<span><i style=${`background:${EVENT_TYPEN[k].farbe}`}></i>${EVENT_TYPEN[k].label}</span>`)}</div>` : ''}
   <button class="btn ghost small" onClick=${() => api.replan(false)}>Bernd neu planen lassen</button>
-  <span class="h2">${fmtDate(sel?.day || new Date())}</span>
-  ${(() => { const ds = dayStart(selDay), de = addDays(ds, 1); const list = evs.filter(e => e._e > ds && e._s < de); return list.length ? list.map(e => html`<${EventRow} e=${e} onClick=${() => setSel({ day: selDay, ev: e })} />`) : html`<div class="card small">Keine Einträge.</div>`; })()}
-  ${sel?.ev && html`<div class="card col"><span class="b">${sel.ev.titel || EVENT_TYPEN[sel.ev.typ]?.label}</span><span class="small">${hm(sel.ev._s)}–${hm(sel.ev._e)}${sel.ev.ort ? ' · ' + sel.ev.ort : ''}</span>${sel.ev.typ === 'erste_hilfe' && html`<a class="btn small" href=${'#/ehkurs/' + sel.ev.id}>Kurs-Details & Honorar</a>`}${sel.ev.typ === 'geburtstag' && html`<a class="btn small" href=${'#/geschenk/' + sel.ev.id}>Geschenkideen</a>`}<button class="btn small ghost" onClick=${() => del(sel.ev)}>Löschen</button></div>`}
   </div>`;
 }
 
-function Eintrag({ st, api }) {
-  const today = isoDate(new Date());
-  const [typ, setTyp] = useState('dienst'); const [tpl, setTpl] = useState(null);
-  const [f, setF] = useState({ titel: '', datum: today, von: '10:00', bis: '11:00', ganztags: false, ort: '', wdh: '', bis_datum: today, ruhe: true });
-  const typen = ['dienst', 'arbeitsphase', 'schule', 'uni', 'online', 'erste_hilfe', 'urlaub', 'sport', 'geburtstag', 'privat', 'dlrg'];
-  const set = (k, v) => setF({ ...f, [k]: v });
-  const pickTyp = t => { setTyp(t); if (t === 'schule') setF({ ...f, titel: 'Schule Schleswig', von: '09:00', bis: '16:15', ort: 'Schleswig' }); if (t === 'geburtstag') setF({ ...f, ganztags: true, wdh: 'FREQ=YEARLY' }); if (t === 'urlaub') setF({ ...f, ganztags: true }); };
+function Eintrag({ st, api, datum }) {
+  const tag = datum && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : isoDate(new Date());
+  const zurueck = '#/kalender/' + tag;
+  const [typ, setTyp] = useState('privat'); const [tpl, setTpl] = useState(null);
+  const [f, setF] = useState({ titel: '', datum: tag, bis_datum: tag, von: '10:00', bis: '11:00', ganztags: false, ort: '', wdh: '', ruhe: true });
+  const typen = ['privat', 'dienst', 'arbeitsphase', 'schule', 'uni', 'online', 'erste_hilfe', 'urlaub', 'sport', 'geburtstag', 'dlrg'];
+  const set = (k, v) => setF(x => { const n = { ...x, [k]: v }; if (k === 'datum' && x.bis_datum < v) n.bis_datum = v; return n; });
+  const pickTyp = t => { setTyp(t); if (t === 'schule') setF(x => ({ ...x, titel: x.titel || 'Schule Schleswig', von: '09:00', bis: '16:15', ort: x.ort || 'Schleswig' })); if (t === 'geburtstag') setF(x => ({ ...x, ganztags: true, wdh: 'FREQ=YEARLY', bis_datum: x.datum })); if (t === 'urlaub') setF(x => ({ ...x, ganztags: true })); };
+  const mehrtaegig = typ !== 'dienst' && typ !== 'geburtstag';
+  const tage = Math.round((new Date(f.bis_datum) - new Date(f.datum)) / 864e5) + 1;
   const submit = async e => {
     e.preventDefault();
-    let start, end, titel = f.titel;
+    if (f.bis_datum < f.datum) return toast('Das Enddatum liegt vor dem Startdatum.');
+    let titel = f.titel; const rows = [];
     if (typ === 'dienst') {
       if (!tpl) { toast('Bitte eine Dienstvorlage wählen'); return; }
-      start = combine(f.datum, tpl.start_zeit.slice(0, 5)); end = combine(f.datum, tpl.ende_zeit.slice(0, 5)); if (end <= start) end = addDays(end, 1); titel = titel || tpl.kuerzel;
-    } else if (f.ganztags) { start = combine(f.datum, '00:00'); end = addDays(combine(typ === 'urlaub' ? f.bis_datum : f.datum, '00:00'), 1); }
-    else { start = combine(f.datum, f.von); end = combine(f.datum, f.bis); if (end <= start) end = addDays(end, 1); }
-    const row = { typ, titel: titel || EVENT_TYPEN[typ].label, start_at: start.toISOString(), ende_at: end.toISOString(), ganztags: f.ganztags && typ !== 'dienst', ort: f.ort || null, wiederholung: f.wdh || null, shift_template_id: tpl?.id || null };
-    const r = await api.upsert('events', row, 'events');
-    if (r && typ === 'dienst' && tpl?.ruhezeit_danach && f.ruhe) {
-      const [rh, rm] = (st.profile?.settings?.ruhezeit_bis || '13:00').split(':');
-      const rEnd = new Date(end); rEnd.setHours(+rh, +rm, 0, 0);
-      if (rEnd > end) await api.upsert('events', { typ: 'ruhezeit', titel: 'Ruhezeit', start_at: end.toISOString(), ende_at: rEnd.toISOString() }, 'events');
+      let s0 = combine(f.datum, tpl.start_zeit.slice(0, 5)), e0 = combine(f.datum, tpl.ende_zeit.slice(0, 5)); if (e0 <= s0) e0 = addDays(e0, 1); titel = titel || tpl.kuerzel;
+      rows.push({ start: s0, end: e0 });
+    } else if (f.ganztags) {
+      rows.push({ start: combine(f.datum, '00:00'), end: addDays(combine(mehrtaegig ? f.bis_datum : f.datum, '00:00'), 1) });
+    } else {
+      if (tage > 62) return toast('Bitte höchstens zwei Monate am Stück eintragen.');
+      for (let i = 0; i < (mehrtaegig ? tage : 1); i++) {
+        const d = isoDate(addDays(new Date(f.datum + 'T12:00'), i));
+        let s0 = combine(d, f.von), e0 = combine(d, f.bis); if (e0 <= s0) e0 = addDays(e0, 1); rows.push({ start: s0, end: e0 });
+      }
     }
-    if (r && typ === 'urlaub') {
-      const v = await sb.from('vacations').insert({ reiseziel: f.ort || titel || 'Urlaub', start_datum: f.datum, ende_datum: f.bis_datum || f.datum, event_id: r.id }).select().single();
+    let first = null;
+    for (const r0 of rows) {
+      const row = { typ, titel: titel || EVENT_TYPEN[typ].label, start_at: r0.start.toISOString(), ende_at: r0.end.toISOString(), ganztags: f.ganztags && typ !== 'dienst', ort: f.ort || null, wiederholung: f.wdh || null, shift_template_id: tpl?.id || null };
+      const r = await api.upsert('events', row, 'events'); if (!r) return; first = first || r;
+      if (typ === 'dienst' && tpl?.ruhezeit_danach && f.ruhe) {
+        const [rh, rm] = (st.profile?.settings?.ruhezeit_bis || '13:00').split(':'); const rEnd = new Date(r0.end); rEnd.setHours(+rh, +rm, 0, 0);
+        if (rEnd > r0.end) await api.upsert('events', { typ: 'ruhezeit', titel: 'Ruhezeit', start_at: r0.end.toISOString(), ende_at: rEnd.toISOString() }, 'events');
+      }
+    }
+    if (first && typ === 'urlaub') {
+      const v = await sb.from('vacations').insert({ reiseziel: f.ort || titel || 'Urlaub', start_datum: f.datum, ende_datum: f.bis_datum, event_id: first.id }).select().single();
       if (v.data) { await M.seedVacation(v.data); toast('Urlaub angelegt – die Planung wartet unter Mehr → Urlaube'); go('#/urlaub/' + v.data.id); return; }
     }
-    if (r && typ === 'geburtstag') { toast('Geburtstag eingetragen – jetzt Geschenkideen sammeln!'); go('#/geschenk/' + r.id); return; }
-    if (r) { toast('Eingetragen'); api.replan(true); go('#/kalender'); }
+    if (first && typ === 'geburtstag') { toast('Geburtstag eingetragen – jetzt Geschenkideen sammeln!'); go('#/geschenk/' + first.id); return; }
+    if (first) { toast(rows.length > 1 ? `${rows.length} Tage eingetragen` : 'Eingetragen'); api.replan(true); go(zurueck); }
   };
-  return html`<div class="hero"><${Back} to="#/kalender" label="Kalender" /><h1>Neuer Eintrag</h1></div>
+  return html`<div class="hero"><${Back} to=${zurueck} label="Kalender" /><h1>Neuer Eintrag</h1><span class="sub">${fmtDate(f.datum)}${f.bis_datum !== f.datum ? ' – ' + fmtDate(f.bis_datum) : ''}</span></div>
   <form class="content" onSubmit=${submit}>
     <div class="chips">${typen.map(t => html`<button type="button" class=${'pill' + (typ === t ? ' on' : '')} onClick=${() => pickTyp(t)}>${EVENT_TYPEN[t].label}</button>`)}</div>
-    ${typ === 'dienst' && html`<span class="b small">Dienstvorlage</span><div class="tgrid">${st.shifts.map(s => html`<button type="button" class=${tpl?.id === s.id ? 'on' : ''} onClick=${() => setTpl(s)}><b>${s.kuerzel}</b><small>${s.start_zeit.slice(0, 5)}–${s.ende_zeit.slice(0, 5)}</small></button>`)}</div>`}
+    ${typ === 'dienst' && html`<span class="b small">Dienstvorlage</span><div class="tgrid">${st.shifts.map(s0 => html`<button type="button" class=${tpl?.id === s0.id ? 'on' : ''} onClick=${() => setTpl(s0)}><b>${s0.kuerzel}</b><small>${s0.start_zeit.slice(0, 5)}–${s0.ende_zeit.slice(0, 5)}</small></button>`)}</div>`}
     <div class="card" style="padding:2px 14px">
-      ${typ !== 'dienst' && html`<label class="field">${typ === 'geburtstag' ? 'Wessen Geburtstag?' : 'Titel'}<input value=${f.titel} placeholder=${typ === 'geburtstag' ? 'z. B. Mama' : EVENT_TYPEN[typ].label} onInput=${e => set('titel', e.target.value)} /></label>`}
-      <label class="field">${typ === 'urlaub' ? 'Von' : 'Datum'}<input type="date" value=${f.datum} onInput=${e => set('datum', e.target.value)} required /></label>
-      ${typ === 'urlaub' && html`<label class="field">Bis<input type="date" value=${f.bis_datum} onInput=${e => set('bis_datum', e.target.value)} /></label>`}
-      ${typ !== 'dienst' && typ !== 'urlaub' && html`<label class="field">Ganztägig<input type="checkbox" checked=${f.ganztags} onChange=${e => set('ganztags', e.target.checked)} /></label>`}
-      ${typ !== 'dienst' && !f.ganztags && html`<label class="field">Von<input type="time" value=${f.von} onInput=${e => set('von', e.target.value)} /></label><label class="field">Bis<input type="time" value=${f.bis} onInput=${e => set('bis', e.target.value)} /></label>`}
+      ${typ !== 'dienst' && html`<label class="field">${typ === 'geburtstag' ? 'Wessen Geburtstag?' : 'Was?'}<input value=${f.titel} placeholder=${typ === 'geburtstag' ? 'z. B. Mama' : 'z. B. FoBi, Raclette-Essen'} onInput=${e => set('titel', e.target.value)} /></label>`}
+      <label class="field">${mehrtaegig ? 'Von (Datum)' : 'Datum'}<input type="date" value=${f.datum} onInput=${e => set('datum', e.target.value)} required /></label>
+      ${mehrtaegig && html`<label class="field">Bis (Datum)<input type="date" min=${f.datum} value=${f.bis_datum} onInput=${e => set('bis_datum', e.target.value)} /></label>`}
+      ${typ !== 'dienst' && typ !== 'urlaub' && typ !== 'geburtstag' && html`<label class="field">Ganztägig<input type="checkbox" checked=${f.ganztags} onChange=${e => set('ganztags', e.target.checked)} /></label>`}
+      ${typ !== 'dienst' && !f.ganztags && html`<label class="field">Uhrzeit von<input type="time" value=${f.von} onInput=${e => set('von', e.target.value)} /></label><label class="field">Uhrzeit bis<input type="time" value=${f.bis} onInput=${e => set('bis', e.target.value)} /></label>`}
+      ${mehrtaegig && tage > 1 && !f.ganztags && html`<div class="tiny" style="padding:6px 0">Wird an ${tage} Tagen jeweils von ${f.von} bis ${f.bis} Uhr eingetragen.</div>`}
       ${['erste_hilfe', 'schule', 'uni', 'privat', 'dlrg', 'sport', 'urlaub', 'online'].includes(typ) && html`<label class="field">${typ === 'urlaub' ? 'Reiseziel' : 'Ort'}<input value=${f.ort} placeholder=${typ === 'online' ? 'Link' : ''} onInput=${e => set('ort', e.target.value)} /></label>`}
       ${typ === 'dienst' && tpl?.ruhezeit_danach && html`<label class="field"><span class="col" style="gap:0">Ruhezeit danach<span class="tiny">bis ${st.profile?.settings?.ruhezeit_bis || '13:00'} blocken, Bernd schweigt</span></span><input type="checkbox" checked=${f.ruhe} onChange=${e => set('ruhe', e.target.checked)} /></label>`}
-      <label class="field">Wiederholen<select value=${f.wdh} onChange=${e => set('wdh', e.target.value)}>
-        <option value="">nie</option><option value="FREQ=DAILY">täglich</option><option value="FREQ=WEEKLY">wöchentlich</option><option value="FREQ=WEEKLY;INTERVAL=2">alle 2 Wochen</option><option value="FREQ=MONTHLY">monatlich</option><option value="FREQ=YEARLY">jährlich</option></select></label>
+      ${(tage === 1 || typ === 'dienst') && html`<label class="field">Wiederholen<select value=${f.wdh} onChange=${e => set('wdh', e.target.value)}>
+        <option value="">nie</option><option value="FREQ=DAILY">täglich</option><option value="FREQ=WEEKLY">wöchentlich</option><option value="FREQ=WEEKLY;INTERVAL=2">alle 2 Wochen</option><option value="FREQ=MONTHLY">monatlich</option><option value="FREQ=YEARLY">jährlich</option></select></label>`}
     </div>
     <button class="btn">Eintragen</button>
   </form>`;
@@ -674,14 +695,14 @@ function Einstellungen({ st, api }) {
 // ---------------- App ----------------
 function Main({ user }) {
   const [st, api] = useStore(user); const hash = useHash(); CTX.reloadStore = api.reload;
-  const [route, a1] = hash.replace(/^#\//, '').split('/');
+  const [route, a1, a2] = hash.replace(/^#\//, '').split('/');
   useEffect(() => { const i = setInterval(() => applyNight(st.profile?.settings), 6e4); return () => clearInterval(i); }, [st.profile]);
   if (st.loading) return html`<div class="center"><${Bernd} mood="ruhe" size=${120} /><b>Bernd sortiert deine Daten …</b></div>`;
   if (st.error) return html`<div class="center"><${Bernd} mood="enttaeuscht" size=${120} /><b>Da ging was schief.</b><div class="card small">${st.error}</div><button class="btn small" onClick=${api.reload}>Nochmal versuchen</button></div>`;
   const P = { st, api };
   const view = {
     home: () => html`<${Home} ...${P} />`, studium: () => html`<${Studium} ...${P} />`, semester: () => html`<${Semester} ...${P} s=${a1} />`,
-    modul: () => html`<${Modul} ...${P} id=${a1} />`, kalender: () => html`<${Kalender} ...${P} />`, eintrag: () => html`<${Eintrag} ...${P} />`,
+    modul: () => html`<${Modul} ...${P} id=${a1} />`, kalender: () => html`<${Kalender} ...${P} datum=${a1} ansicht=${a2} />`, eintrag: () => html`<${Eintrag} ...${P} datum=${a1} />`,
     aufgaben: () => html`<${Aufgaben} ...${P} />`, todos: () => html`<${Todos} ...${P} />`, nullbock: () => html`<${NullBock} ...${P} />`,
     timer: () => html`<${Timer} ...${P} taskId=${a1} />`, mehr: () => html`<${Mehr} />`, einstellungen: () => html`<${Einstellungen} ...${P} />`,
     finanzen: () => html`<${M.Finanzen} />`, buchung: () => html`<${M.Buchung} />`, stipendium: () => html`<${M.Stipendium} />`, steuern: () => html`<${M.Steuern} ...${P} />`,

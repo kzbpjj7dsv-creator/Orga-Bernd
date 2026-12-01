@@ -71,13 +71,19 @@ nav.tabs a.on span{color:#fff}
 .week .dh.today{background:var(--t-stud);color:#fff}
 .week .dh small{font-size:11px;font-weight:700}
 .week .dh b{font-size:15px}
-.week .flag{height:16px;margin:3px 0;border-radius:4px;background:#A3202E;color:#fff;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.week .allday{min-height:22px;display:flex;flex-direction:column;gap:2px;margin:3px 0}
+.week .flag{height:16px;border-radius:4px;background:#A3202E;color:#fff;font-size:9px;font-weight:900;line-height:16px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.week .dh.picked{box-shadow:inset 0 0 0 2px var(--t-stud)}
 .week .lane{position:relative;border-left:1px solid var(--line)}
-.week .ev{position:absolute;left:2px;right:2px;border-radius:6px;font-size:9px;font-weight:800;padding:2px 3px;overflow:hidden;cursor:pointer}
+.week .ev{position:absolute;left:2px;right:2px;border-radius:6px;font-size:9px;font-weight:800;line-height:11px;padding:2px 3px;overflow:hidden;cursor:pointer;word-break:break-word}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .month .wd{font-size:11px;font-weight:800;color:var(--muted);text-align:center}
-.month button{height:46px;border:0;border-radius:10px;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:6px;font-size:14px;font-weight:800;cursor:pointer}
-.month button.sel{background:var(--t-stud);color:#fff}
+.month button{min-height:74px;border:0;border-radius:8px;background:transparent;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:3px 2px;font-size:13px;font-weight:800;cursor:pointer;min-width:0;color:var(--text);text-align:left}
+.month button .dn{text-align:center;line-height:20px;border-radius:10px}
+.month button.heute .dn{background:var(--t-stud);color:#fff}
+.month button.sel{background:var(--soft);box-shadow:inset 0 0 0 2px var(--t-stud)}
+.month .me{display:block;font-size:9px;font-weight:800;line-height:13px;padding:0 3px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.month .mm{font-size:9px;font-weight:800;color:var(--muted);text-align:center}
 .month .dots{display:flex;gap:2px}
 .month .dots i{width:6px;height:6px;border-radius:3px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px}
@@ -121,7 +127,8 @@ nav.tabs .side-only{display:none}
   .hero h1{font-size:32px}
   .content{padding:22px 40px;max-width:1080px;gap:12px}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .month button{height:72px;font-size:16px}
+  .month button{min-height:110px;font-size:15px}
+  .month .me{font-size:11px;line-height:16px}
   .week .ev{font-size:11px}
   .toast{bottom:32px}
   .bubble{font-size:15px;max-width:560px}
