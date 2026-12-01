@@ -354,3 +354,4 @@ create policy "eigene Daten" on public.teilmodule for all using (user_id = auth.
 grant select, insert, update, delete on public.teilmodule to authenticated;
 grant all on public.teilmodule to service_role;
 alter table public.tasks add column if not exists teilmodul_id uuid references public.teilmodule on delete set null;
+alter table public.teilmodule add column if not exists pruefungsform text;

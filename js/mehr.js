@@ -339,26 +339,54 @@ export function makeMehr(C) {
   }
 
   // ======================= DOZIERENDE =======================
+  let avN = 0;
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
   function avatar(o = {}, size = 64) {
-    const { g = 'w', skin = '#E9B99A', hair = 'long', hc = '#5A3A2A', top = 'blazer', tc = '#B8323F', glasses = false, beard = false, ear = false } = o;
-    let s = `<circle cx="60" cy="60" r="58" fill="#FBE1DC"/>`;
-    if (hair === 'long') s += `<path d="M34 50 q0 -30 26 -30 q26 0 26 30 v40 h-52z" fill="${hc}"/>`;
-    s += `<path d="M22 118 q4 -32 38 -34 q34 2 38 34z" fill="${tc}"/>`;
-    if (top === 'blazer') s += '<path d="M52 85 L60 104 L68 85" fill="#FFFFFF"/><path d="M48 86 L60 118 M72 86 L60 118" stroke="#000" stroke-opacity="0.2" stroke-width="2"/>';
-    if (top === 'hoodie') s += '<path d="M44 86 q16 14 32 0" stroke="#000" stroke-opacity="0.25" stroke-width="3" fill="none"/><path d="M56 92 v12 M64 92 v12" stroke="#FFF" stroke-width="2"/>';
-    if (top === 'kasack') s += '<path d="M50 85 L60 98 L70 85" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2.5"/>';
-    if (top === 'shirt') s += '<path d="M50 86 q10 6 20 0" stroke="#000" stroke-opacity="0.2" stroke-width="2" fill="none"/>';
-    s += `<rect x="53" y="70" width="14" height="16" rx="6" fill="${skin}"/><ellipse cx="60" cy="54" rx="20" ry="23" fill="${skin}"/><ellipse cx="40" cy="56" rx="3.5" ry="5" fill="${skin}"/><ellipse cx="80" cy="56" rx="3.5" ry="5" fill="${skin}"/>`;
-    if (ear) s += '<circle cx="40" cy="63" r="2.2" fill="#E0B44C"/><circle cx="80" cy="63" r="2.2" fill="#E0B44C"/>';
-    if (hair === 'long' || hair === 'bun') s += `<path d="M39 52 q-2 -26 21 -27 q23 1 21 27 q-6 -14 -21 -15 q-15 1 -21 15z" fill="${hc}"/>`;
-    if (hair === 'bun') s += `<circle cx="60" cy="25" r="9" fill="${hc}"/>`;
-    if (hair === 'short') s += `<path d="M40 50 q0 -24 20 -24 q20 0 20 24 q-4 -10 -20 -11 q-16 1 -20 11z" fill="${hc}"/>`;
-    if (hair === 'curly') s += [[42, 40], [50, 32], [60, 29], [70, 32], [78, 40], [40, 50], [80, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="${hc}"/>`).join('');
-    s += '<circle cx="52" cy="54" r="2.2" fill="#2A1A1A"/><circle cx="68" cy="54" r="2.2" fill="#2A1A1A"/><path d="M53 65 q7 5 14 0" stroke="#7A3A2A" stroke-width="2" fill="none" stroke-linecap="round"/>';
-    if (g === 'w') s += '<ellipse cx="47" cy="61" rx="3.5" ry="2" fill="#F48FA3" opacity="0.6"/><ellipse cx="73" cy="61" rx="3.5" ry="2" fill="#F48FA3" opacity="0.6"/>';
-    if (beard) s += `<path d="M41 58 q2 20 19 21 q17 -1 19 -21 q-4 10 -19 11 q-15 -1 -19 -11z" fill="${hc}"/>`;
-    if (glasses) s += '<rect x="44" y="49" width="14" height="10" rx="4" fill="none" stroke="#3D1418" stroke-width="2.2"/><rect x="62" y="49" width="14" height="10" rx="4" fill="none" stroke="#3D1418" stroke-width="2.2"/><path d="M58 53 h4" stroke="#3D1418" stroke-width="2"/>';
-    return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">${s}</svg>`;
+    const { g = 'w', skin = '#E9B99A', hair = 'long', hc = '#5A3A2A', top = 'blazer', tc = '#B8323F', glasses = false, beard = false, ear = false, ec = '#5B4636' } = o;
+    const id = 'av' + (++avN); const sd = shade(skin, -0.18), sdd = shade(skin, -0.32), hl = shade(hc, 0.22), hd = shade(hc, -0.3), td = shade(tc, -0.25), tl = shade(tc, 0.12);
+    let s = `<defs><clipPath id="${id}c"><circle cx="60" cy="60" r="58"/></clipPath>
+      <radialGradient id="${id}f" cx="0.45" cy="0.4" r="0.65"><stop offset="0.55" stop-color="${skin}"/><stop offset="1" stop-color="${sd}"/></radialGradient>
+      <linearGradient id="${id}n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sdd}"/><stop offset="0.6" stop-color="${sd}"/></linearGradient>
+      <linearGradient id="${id}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hl}"/><stop offset="1" stop-color="${hd}"/></linearGradient>
+      <linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tl}"/><stop offset="1" stop-color="${td}"/></linearGradient>
+      <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCE8E4"/><stop offset="1" stop-color="#F6CDD3"/></linearGradient></defs><g clip-path="url(#${id}c)">
+      <rect width="120" height="120" fill="url(#${id}b)"/>`;
+    const H = `url(#${id}h)`;
+    // Haare hinten
+    if (hair === 'long') s += `<path d="M37 48 C35 26 47 17 60 17 C73 17 85 26 83 48 C84 62 86 76 88 92 C80 97 71 95 68 89 L68 62 L52 62 L52 89 C49 95 40 97 32 92 C34 76 36 62 37 48Z" fill="${H}"/>`;
+    if (hair === 'pony') s += `<path d="M74 30 C90 34 92 56 86 74 C84 82 80 84 78 80 C82 66 82 46 72 38Z" fill="${H}"/>`;
+    if (hair === 'curly') s += [[38, 52, 9], [82, 52, 9], [36, 64, 8], [84, 64, 8], [40, 74, 7], [80, 74, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${hd}"/>`).join('');
+    // Hals & Oberkörper
+    s += `<path d="M52 62 L52 84 Q60 90 68 84 L68 62Z" fill="url(#${id}n)"/>`;
+    s += `<path d="M10 122 C12 100 28 89 50 84 Q60 92 70 84 C92 89 108 100 110 122Z" fill="url(#${id}t)"/>`;
+    if (top === 'blazer') s += `<path d="M50 84 L60 106 L70 84 Q60 91 50 84Z" fill="#FFFFFF"/><path d="M53 85 L60 96 L67 85" fill="none" stroke="#E4DCDC" stroke-width="1.2"/>
+      <path d="M48 85 L56 100 L52 104 L60 122 L44 122 L46 104 L42 98Z" fill="${td}" opacity="0.55"/><path d="M72 85 L64 100 L68 104 L60 122 L76 122 L74 104 L78 98Z" fill="${td}" opacity="0.55"/>
+      <circle cx="58" cy="112" r="1.3" fill="${shade(tc, -0.5)}"/>`;
+    if (top === 'hoodie') s += `<path d="M44 85 Q60 104 76 85 Q72 81 68 83 Q60 94 52 83 Q48 81 44 85Z" fill="${td}"/><path d="M55 94 Q54 102 55 108 M65 94 Q66 102 65 108" stroke="#F4EEEE" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    if (top === 'kasack') s += `<path d="M50 84 L60 99 L70 84" fill="${td}" opacity="0.35"/><path d="M49 84 L60 100 L71 84" fill="none" stroke="${shade(tc, 0.35)}" stroke-width="1.6"/><rect x="72" y="104" width="13" height="10" rx="1.5" fill="none" stroke="${td}" stroke-width="1.2"/><path d="M76 104 v-5" stroke="#2C5AA0" stroke-width="1.6" stroke-linecap="round"/>`;
+    if (top === 'shirt') s += `<path d="M50 84 Q60 93 70 84" fill="none" stroke="${td}" stroke-width="2.2"/>`;
+    // Ohren & Gesicht
+    s += `<ellipse cx="42.5" cy="50" rx="3.6" ry="6" fill="${sd}"/><ellipse cx="77.5" cy="50" rx="3.6" ry="6" fill="${sd}"/>`;
+    s += `<path d="M43 44 C43 29 51 23 60 23 C69 23 77 29 77 44 C77 56 74 64 69 69 C66 72 63 74 60 74 C57 74 54 72 51 69 C46 64 43 56 43 44Z" fill="url(#${id}f)"/>`;
+    if (ear) s += `<circle cx="42.5" cy="57.5" r="1.8" fill="#E0B44C"/><circle cx="77.5" cy="57.5" r="1.8" fill="#E0B44C"/>`;
+    // Augenbrauen, Augen, Nase, Mund
+    const bw = g === 'm' ? 2.2 : 1.6;
+    s += `<path d="M47.5 42.2 Q52 39.6 56.5 41.6 M63.5 41.6 Q68 39.6 72.5 42.2" stroke="${hd}" stroke-width="${bw}" fill="none" stroke-linecap="round"/>`;
+    for (const x of [52, 68]) s += `<ellipse cx="${x}" cy="48" rx="4.2" ry="2.5" fill="#FFFFFF"/><circle cx="${x}" cy="48" r="2.1" fill="${ec}"/><circle cx="${x}" cy="48" r="1" fill="#1A1212"/><circle cx="${x + 0.8}" cy="47.2" r="0.6" fill="#FFFFFF"/>
+      <path d="M${x - 4.4} 47.6 Q${x} 44.6 ${x + 4.4} 47.6" stroke="#2A1A1A" stroke-width="${g === 'w' ? 1.4 : 0.9}" fill="none" stroke-linecap="round"/>`;
+    s += `<path d="M60 49 Q58.6 56 57 58.4 Q60 60.4 63 58.4" stroke="${sdd}" stroke-width="1.1" fill="none" stroke-linecap="round" opacity="0.8"/>`;
+    s += g === 'w' ? `<path d="M54.5 64.5 Q57 63 60 63.8 Q63 63 65.5 64.5 Q60 66 54.5 64.5Z" fill="#B85868"/><path d="M54.5 64.5 Q60 69.5 65.5 64.5 Q60 66 54.5 64.5Z" fill="#C96B7A"/>
+      <ellipse cx="49" cy="57" rx="3.6" ry="2" fill="#E88A9A" opacity="0.28"/><ellipse cx="71" cy="57" rx="3.6" ry="2" fill="#E88A9A" opacity="0.28"/>`
+      : `<path d="M55 64.6 Q60 67.6 65 64.6" stroke="${shade(skin, -0.42)}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    if (beard) s += `<path d="M43.5 50 C44 62 50 75 60 76 C70 75 76 62 76.5 50 C75 58 72 61 68 61.5 Q60 60 52 61.5 C48 61 45 58 43.5 50Z" fill="${H}" opacity="0.92"/><path d="M53 62.5 Q60 59.5 67 62.5 Q60 61.5 53 62.5Z" fill="${hd}"/><path d="M55.5 65 Q60 67 64.5 65" stroke="${shade(skin, -0.45)}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+    // Haare vorne
+    if (hair === 'long' || hair === 'bun' || hair === 'pony') s += `<path d="M42 47 C39 29 49 20 61 20 C73 20 81 29 78 47 C76 38 71 32 64 31 C57 35 50 37 44 40 C43 42 42.4 44.4 42 47Z" fill="${H}"/><path d="M50 26 C56 22 66 22 71 27" stroke="${shade(hc, 0.4)}" stroke-width="1.6" fill="none" opacity="0.45" stroke-linecap="round"/>`;
+    if (hair === 'bun') s += `<ellipse cx="60" cy="16" rx="10" ry="8" fill="${H}"/><path d="M54 14 Q60 11 66 14" stroke="${shade(hc, 0.4)}" stroke-width="1.3" fill="none" opacity="0.45"/>`;
+    if (hair === 'short') s += `<path d="M42.4 45 C41 29 50 21 60 21 C70 21 79 29 77.6 45 C76.6 39 75 35 72 33 C66 30.6 54 30.6 48 33 C45 35 43.4 39 42.4 45Z" fill="${H}"/><path d="M42.6 45 L44 52 L45 44Z M77.4 45 L76 52 L75 44Z" fill="${hd}"/><path d="M50 26 Q60 22 70 26" stroke="${shade(hc, 0.4)}" stroke-width="1.4" fill="none" opacity="0.4"/>`;
+    if (hair === 'curly') s += [[44, 38, 7], [50, 30, 7.5], [60, 27, 8], [70, 30, 7.5], [76, 38, 7], [42, 47, 5.5], [78, 47, 5.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${H}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.35}" r="${r * 0.35}" fill="${shade(hc, 0.3)}" opacity="0.5"/>`).join('');
+    if (hair === 'none') s += `<path d="M43 46 Q43 40 45 37 L44.5 50Z M77 46 Q77 40 75 37 L75.5 50Z" fill="${hc}" opacity="0.8"/><ellipse cx="54" cy="29" rx="6" ry="3" fill="#FFFFFF" opacity="0.18"/>`;
+    if (glasses) s += `<circle cx="52" cy="48" r="5.8" fill="#FFFFFF" fill-opacity="0.12" stroke="#2E1E1E" stroke-width="1.5"/><circle cx="68" cy="48" r="5.8" fill="#FFFFFF" fill-opacity="0.12" stroke="#2E1E1E" stroke-width="1.5"/><path d="M57.8 47.4 Q60 46 62.2 47.4 M46.2 47 L43 45.5 M73.8 47 L77 45.5" stroke="#2E1E1E" stroke-width="1.4" fill="none"/>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">${s}</g></svg>`;
   }
   const Avatar = ({ o, size }) => html`<span style="display:flex;flex-shrink:0" dangerouslySetInnerHTML=${{ __html: avatar(o, size) }}></span>`;
   C.avatar = avatar;
@@ -377,7 +405,7 @@ export function makeMehr(C) {
   function Kleiderschrank({ st, api, id }) {
     const tm = (st.teil || []).find(x => x.id === id);
     const m = tm ? { ...tm, name: tm.nr + ' ' + tm.name } : st.modules.find(x => x.id === id); const [fach, setFach] = useState('Frisur');
-    const zurueck = tm ? '#/modul/' + tm.module_id : '#/dozierende';
+    const zurueck = tm ? '#/teil/' + tm.id : '#/dozierende';
     const [o, setO] = useState(() => ({ g: 'w', skin: '#E9B99A', hair: 'long', hc: '#5A3A2A', top: 'blazer', tc: '#B8323F', glasses: false, beard: false, ear: false, ...(m?.dozent?.figur || {}) }));
     const [name, setName] = useState(m?.dozent?.name || ''); const [spruch, setSpruch] = useState(m?.dozent?.spruch || '');
     if (!m) return html`<div class="content"><${Back} to="#/dozierende" label="Dozierende" /><div class="card">Nicht gefunden.</div></div>`;
@@ -385,12 +413,12 @@ export function makeMehr(C) {
     const Farben = ({ k, list }) => html`<div class="chips">${list.map(c => html`<button aria-label=${'Farbe ' + c} onClick=${() => setO({ ...o, [k]: c })} style=${`width:36px;height:36px;border-radius:18px;background:${c};border:${o[k] === c ? '3px solid var(--text)' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line);cursor:pointer`}></button>`)}</div>`;
     const Tog = ({ k, label }) => html`<label class="field">${label}<input type="checkbox" checked=${o[k]} onChange=${e => setO({ ...o, [k]: e.target.checked })} /></label>`;
     const speichern = async () => { const tab = tm ? 'teilmodule' : 'modules'; await api.upsert(tab, { id: m.id, dozent: { ...(m.dozent || {}), name, spruch, figur: o } }, tm ? 'teil' : 'modules'); toast('Gespeichert'); go(zurueck); };
-    return html`<div class="hero"><${Back} to=${zurueck} label=${tm ? 'Modul' : 'Dozierende'} /><div class="row"><${Avatar} o=${o} size=${120} />
+    return html`<div class="hero"><${Back} to=${zurueck} label=${tm ? 'Teilmodul' : 'Dozierende'} /><div class="row"><${Avatar} o=${o} size=${120} />
       <div class="col" style="flex:1;gap:6px"><div class="seg">${[['w', 'Weiblich'], ['m', 'Männlich']].map(([k, l]) => html`<button class=${o.g === k ? 'on' : ''} onClick=${() => setO({ ...o, g: k })}>${l}</button>`)}</div><span class="small b">${m.name}</span></div></div></div>
     <div class="content"><${Seg} opts=${['Frisur', 'Kleidung', 'Körper', 'Extras']} val=${fach} set=${setFach} />
-      ${fach === 'Frisur' && html`<div class="tiles" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${[['bun', 'Dutt'], ['long', 'Lang'], ['short', 'Kurz'], ['curly', 'Locken'], ['none', 'Glatze']].map(([v, l]) => html`<${Opt} k="hair" v=${v} label=${l} />`)}</div><span class="b small">Haarfarbe</span><${Farben} k="hc" list=${['#2B1D18', '#5A3A2A', '#8A6A4A', '#C9A06A', '#C9C2B8', '#B8323F', '#E66A8A']} />`}
+      ${fach === 'Frisur' && html`<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${[['bun', 'Dutt'], ['pony', 'Zopf'], ['long', 'Lang'], ['short', 'Kurz'], ['curly', 'Locken'], ['none', 'Glatze']].map(([v, l]) => html`<${Opt} k="hair" v=${v} label=${l} />`)}</div><span class="b small">Haarfarbe</span><${Farben} k="hc" list=${['#2B1D18', '#5A3A2A', '#8A6A4A', '#C9A06A', '#C9C2B8', '#B8323F', '#E66A8A']} />`}
       ${fach === 'Kleidung' && html`<div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[['blazer', 'Sakko'], ['hoodie', 'Hoodie'], ['kasack', 'Kasack'], ['shirt', 'Shirt']].map(([v, l]) => html`<${Opt} k="top" v=${v} label=${l} />`)}</div><span class="b small">Farbe</span><${Farben} k="tc" list=${['#B8323F', '#5E3A4A', '#3D1418', '#008BA8', '#3E8E41', '#8152B5', '#E8590C', '#8A7F82']} />`}
-      ${fach === 'Körper' && html`<span class="b small">Hautton</span><${Farben} k="skin" list=${['#F6D5BF', '#F1C7A8', '#E9B99A', '#C98E6A', '#A86B47', '#8D5A3B', '#5E3A26']} /><div class="card" style="padding:2px 14px"><${Tog} k="beard" label="Bart" /></div>`}
+      ${fach === 'Körper' && html`<span class="b small">Hautton</span><${Farben} k="skin" list=${['#F6D5BF', '#F1C7A8', '#E9B99A', '#C98E6A', '#A86B47', '#8D5A3B', '#5E3A26']} /><span class="b small">Augenfarbe</span><${Farben} k="ec" list=${['#5B4636', '#3A2A20', '#4A7A9C', '#5E8A5A', '#7A8A8C']} /><div class="card" style="padding:2px 14px"><${Tog} k="beard" label="Bart" /></div>`}
       ${fach === 'Extras' && html`<div class="card" style="padding:2px 14px"><${Tog} k="glasses" label="Brille" /><${Tog} k="ear" label="Ohrringe" /></div>`}
       <div class="card" style="padding:2px 14px"><label class="field">Name<input value=${name} placeholder="Name Dozent*in" onInput=${e => setName(e.target.value)} /></label><label class="field">Spruch<input value=${spruch} placeholder="z. B. Quellen, Quellen, Quellen!" onInput=${e => setSpruch(e.target.value)} /></label></div>
       <button class="btn" onClick=${speichern}>Speichern</button></div>`;
