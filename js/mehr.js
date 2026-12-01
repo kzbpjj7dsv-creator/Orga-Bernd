@@ -365,26 +365,27 @@ export function makeMehr(C) {
   function Dozierende({ st }) {
     const akt = st.profile?.settings?.semester || 1;
     const ms = st.modules.filter(m => m.semester <= akt + 1 && !m.code.startsWith('BMRD-14') && !m.code.startsWith('BMRD-11'));
-    return html`<${Hero} title="Dozierende" sub="Eine Figur pro Modul, gestylt von dir" />
-    <div class="content">${ms.map(m => html`<a class="card row" style="text-decoration:none;color:var(--text)" href=${'#/dozent/' + m.id}><${Avatar} o=${m.dozent?.figur} size=${60} />
+    const teil = st.teil || [];
+    const Karte = (x, titel, sub) => html`<a class="card row" style="text-decoration:none;color:var(--text)" href=${'#/dozent/' + x.id}><${Avatar} o=${x.dozent?.figur} size=${60} />
+      <div class="col" style="gap:2px;flex:1"><span class="b" style="font-size:14px">${x.dozent?.name || 'Noch ohne Namen'}</span><span class="tiny">${titel} · ${sub}</span>${x.dozent?.spruch && html`<span class="small" style="font-style:italic;color:var(--text)">„${x.dozent.spruch}“</span>`}</div></a>`;
+    return html`<${Hero} title="Dozierende" sub="Eine Figur pro Teilmodul, gestylt von dir" />
+    <div class="content">${ms.map(m => { const ts = teil.filter(t => t.module_id === m.id).sort((a, b) => a.sort - b.sort);
+      return ts.length ? html`<span class="h2" style="margin-top:4px">${m.name}</span>${ts.map(t => Karte(t, t.nr + ' ' + t.name, String(t.lp).replace('.', ',') + ' LP'))}` : Karte(m, m.name, m.code); })}</div>`;
+    return html`<div class="content">${ms.map(m => html`<a class="card row" style="text-decoration:none;color:var(--text)" href=${'#/dozent/' + m.id}><${Avatar} o=${m.dozent?.figur} size=${60} />
       <div class="col" style="gap:2px;flex:1"><span class="b" style="font-size:14px">${m.dozent?.name || 'Noch ohne Namen'}</span><span class="tiny">${m.name} · ${m.code}</span>${m.dozent?.spruch && html`<span class="small" style="font-style:italic;color:var(--text)">„${m.dozent.spruch}“</span>`}</div></a>`)}</div>`;
   }
   function Kleiderschrank({ st, api, id }) {
-    const m = st.modules.find(x => x.id === id); const [fach, setFach] = useState('Frisur');
+    const tm = (st.teil || []).find(x => x.id === id);
+    const m = tm ? { ...tm, name: tm.nr + ' ' + tm.name } : st.modules.find(x => x.id === id); const [fach, setFach] = useState('Frisur');
+    const zurueck = tm ? '#/modul/' + tm.module_id : '#/dozierende';
     const [o, setO] = useState(() => ({ g: 'w', skin: '#E9B99A', hair: 'long', hc: '#5A3A2A', top: 'blazer', tc: '#B8323F', glasses: false, beard: false, ear: false, ...(m?.dozent?.figur || {}) }));
     const [name, setName] = useState(m?.dozent?.name || ''); const [spruch, setSpruch] = useState(m?.dozent?.spruch || '');
     if (!m) return html`<div class="content"><${Back} to="#/dozierende" label="Dozierende" /><div class="card">Nicht gefunden.</div></div>`;
     const Opt = ({ k, v, label, prev }) => html`<button class=${'card col'} style=${`align-items:center;gap:2px;padding:6px 2px;cursor:pointer;${o[k] === v ? 'border:2px solid var(--t-mehr)' : ''}`} onClick=${() => setO({ ...o, [k]: v })}><${Avatar} o=${{ ...o, ...prev, [k]: v }} size=${54} /><span class="tiny b">${label}</span></button>`;
     const Farben = ({ k, list }) => html`<div class="chips">${list.map(c => html`<button aria-label=${'Farbe ' + c} onClick=${() => setO({ ...o, [k]: c })} style=${`width:36px;height:36px;border-radius:18px;background:${c};border:${o[k] === c ? '3px solid var(--text)' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line);cursor:pointer`}></button>`)}</div>`;
     const Tog = ({ k, label }) => html`<label class="field">${label}<input type="checkbox" checked=${o[k]} onChange=${e => setO({ ...o, [k]: e.target.checked })} /></label>`;
-    const uebernehmen = async () => {
-      const r = parseClaude(antwort); if (!r.length) return toast('Konnte keine Fragen erkennen. Bitte die ganze Antwort einfügen.');
-      const prompt = claudePrompt(i.text, st.modules.find(m => m.id === i.module_id)?.name);
-      for (const q of r) await saveQ({ idea_id: id, schema: q.schema, bausteine: q.bausteine, frage: q.frage, ki_protokoll: { tool: 'Claude', datum: new Date().toISOString(), prompt, antwort } });
-      setAntwort(''); toast(r.length + ' Frage' + (r.length > 1 ? 'n' : '') + ' übernommen');
-    };
-    const speichern = async () => { await api.upsert('modules', { id: m.id, dozent: { ...(m.dozent || {}), name, spruch, figur: o } }, 'modules'); toast('Gespeichert'); go('#/dozierende'); };
-    return html`<div class="hero"><${Back} to="#/dozierende" label="Dozierende" /><div class="row"><${Avatar} o=${o} size=${120} />
+    const speichern = async () => { const tab = tm ? 'teilmodule' : 'modules'; await api.upsert(tab, { id: m.id, dozent: { ...(m.dozent || {}), name, spruch, figur: o } }, tm ? 'teil' : 'modules'); toast('Gespeichert'); go(zurueck); };
+    return html`<div class="hero"><${Back} to=${zurueck} label=${tm ? 'Modul' : 'Dozierende'} /><div class="row"><${Avatar} o=${o} size=${120} />
       <div class="col" style="flex:1;gap:6px"><div class="seg">${[['w', 'Weiblich'], ['m', 'Männlich']].map(([k, l]) => html`<button class=${o.g === k ? 'on' : ''} onClick=${() => setO({ ...o, g: k })}>${l}</button>`)}</div><span class="small b">${m.name}</span></div></div></div>
     <div class="content"><${Seg} opts=${['Frisur', 'Kleidung', 'Körper', 'Extras']} val=${fach} set=${setFach} />
       ${fach === 'Frisur' && html`<div class="tiles" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${[['bun', 'Dutt'], ['long', 'Lang'], ['short', 'Kurz'], ['curly', 'Locken'], ['none', 'Glatze']].map(([v, l]) => html`<${Opt} k="hair" v=${v} label=${l} />`)}</div><span class="b small">Haarfarbe</span><${Farben} k="hc" list=${['#2B1D18', '#5A3A2A', '#8A6A4A', '#C9A06A', '#C9C2B8', '#B8323F', '#E66A8A']} />`}

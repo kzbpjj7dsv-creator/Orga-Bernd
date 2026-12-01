@@ -1,7 +1,7 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
 import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js';
-import { MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js';
+import { MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js';
 import { berndSVG } from './bernd.js';
 import { makeMehr } from './mehr.js';
 import { makeMehr2 } from './mehr2.js';
@@ -166,13 +166,18 @@ function useStore(user) {
       const r = await sb.from('modules').insert(rows).select(); modules = r.data || [];
     }
     if (!shifts.length) { const r = await sb.from('shift_templates').insert(SHIFT_SEED).select(); shifts = r.data || []; }
+    let teil = (await sb.from('teilmodule').select('*').order('sort')).data || [];
+    if (!teil.length && modules.length) {
+      const rows = modules.flatMap(m => (TEIL_SEED[m.code] || []).map((t, i) => ({ module_id: m.id, nr: t.nr, name: t.name, lp: t.lp, sort: i })));
+      if (rows.length) { const r = await sb.from('teilmodule').insert(rows).select(); teil = r.data || []; }
+    }
     let events = e.data;
     if (!events.some(x => x.quelle === 'kontaktstudium')) {
       const rows = PRAESENZ_SEED.map(([von, bis, titel]) => ({ typ: 'uni', titel, ganztags: true, quelle: 'kontaktstudium',
         start_at: new Date(von + 'T00:00').toISOString(), ende_at: addDays(new Date(bis + 'T00:00'), 1).toISOString() }));
       const r = await sb.from('events').insert(rows).select(); events = [...events, ...(r.data || [])];
     }
-    const fresh = { loading: false, profile, modules, tasks: t.data, todos: td.data, events, shifts, sessions: ws.data };
+    const fresh = { loading: false, profile, modules, teil, tasks: t.data, todos: td.data, events, shifts, sessions: ws.data };
     setSt(fresh);
     if (localStorage.getItem('bernd_plan') !== isoDate(new Date())) replan(fresh, setSt, true);
     applyNight(profile?.settings);
@@ -361,57 +366,67 @@ function Modul({ st, api, id }) {
   const [neu, setNeu] = useState(false);
   if (!m) return html`<div class="content"><${Back} label="Zurück" /><div class="card">Modul nicht gefunden.</div></div>`;
   const ts = st.tasks.filter(t => t.module_id === m.id);
+  const teile = (st.teil || []).filter(t => t.module_id === m.id).sort((a, b) => a.sort - b.sort);
   const save = patch => api.upsert('modules', { id: m.id, ...patch }, 'modules');
   const doz = m.dozent || {};
   return html`<div class="hero"><${Back} to=${'#/semester/' + m.semester} label=${m.semester + '. Semester'} />
     <div class="col" style="gap:2px"><span style="font-size:22px;font-weight:900;line-height:1.15">${m.name}</span><span class="sub">${m.code} · ${m.cp} CP · ${PRUEFUNGSFORM[m.pruefungsform] || m.pruefungsform || '–'}</span></div>
-    <div class="card col" style="gap:6px;background:#fff;color:#3D1418">
+    ${!teile.length && html`<div class="card col" style="gap:6px;background:#fff;color:#3D1418">
       <input class="input" style="min-height:38px" placeholder="Name Dozent*in" value=${doz.name || ''} onChange=${e => save({ dozent: { ...doz, name: e.target.value } })} aria-label="Name Dozent*in" />
       <input class="input" style="min-height:38px;font-style:italic" placeholder="Dein Spruch für diese Person" value=${doz.spruch || ''} onChange=${e => save({ dozent: { ...doz, spruch: e.target.value } })} aria-label="Spruch" />
-      <a class="row small b" style="color:#8C1C2B;text-decoration:none" href=${'#/dozent/' + m.id}><span dangerouslySetInnerHTML=${{ __html: M.avatar(doz.figur, 44) }} style="display:flex"></span>Figur im Kleiderschrank stylen ›</a></div></div>
+      <a class="row small b" style="color:#8C1C2B;text-decoration:none" href=${'#/dozent/' + m.id}><span dangerouslySetInnerHTML=${{ __html: M.avatar(doz.figur, 44) }} style="display:flex"></span>Figur im Kleiderschrank stylen ›</a></div>`}</div>
   <div class="content">
     <div class="card" style="padding:2px 14px">
       <label class="field">Anwesenheit erledigt<input type="checkbox" checked=${m.anwesenheit_erledigt} onChange=${e => save({ anwesenheit_erledigt: e.target.checked })} /></label>
-      ${m.benotet ? html`<label class="field">Note<input type="number" step="0.1" min="1" max="5" placeholder="z. B. 1,7" value=${m.note ?? ''} onChange=${e => save({ note: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) })} /></label>`
+      ${m.benotet ? html`<label class="field">Modulnote<input type="number" step="0.1" min="1" max="5" placeholder="z. B. 1,7" value=${m.note ?? ''} onChange=${e => save({ note: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) })} /></label>`
       : html`<label class="field">Bestanden<input type="checkbox" checked=${!!m.bestanden} onChange=${e => save({ bestanden: e.target.checked })} /></label>`}
       ${m.zulassungsrelevant && html`<div class="tiny" style="padding:8px 0">Pflicht für die Zulassung zu den Prüfungen im 5./6. Semester.</div>`}
     </div>
+    ${teile.length > 0 && html`<span class="h2">Teilmodule</span>
+      ${teile.map(t => { const d = t.dozent || {}; const n = ts.filter(x => x.teilmodul_id === t.id).length;
+        return html`<div class="card col" style="gap:8px">
+          <div class="between"><span class="b" style="font-size:14px;color:var(--text)">${t.nr} ${t.name}</span><span class="chip">${String(t.lp).replace('.', ',')} LP</span></div>
+          <a class="row" style="text-decoration:none;color:var(--text)" href=${'#/dozent/' + t.id}><span dangerouslySetInnerHTML=${{ __html: M.avatar(d.figur, 48) }} style="display:flex;flex-shrink:0"></span>
+            <span class="col" style="gap:1px;flex:1"><span class="b small">${d.name || 'Dozent*in eintragen'}</span>${d.spruch ? html`<span class="tiny" style="font-style:italic">„${d.spruch}“</span>` : html`<span class="tiny">Name, Spruch & Figur stylen ›</span>`}</span></a>
+          ${n > 0 && html`<span class="tiny">${n} Aufgabe${n === 1 ? '' : 'n'} in diesem Teilmodul</span>`}</div>`; })}`}
     <div class="between"><span class="h2">Aufgaben</span><button class="btn small" onClick=${() => setNeu(!neu)}>${neu ? 'Abbrechen' : '+ Aufgabe'}</button></div>
-    ${neu && html`<${TaskForm} m=${m} api=${api} done=${() => setNeu(false)} />`}
-    ${ts.length ? ts.map(t => html`<${TaskDetail} t=${t} api=${api} />`) : !neu && html`<div class="card small">Noch keine Aufgabe. Leg die Abgabe an, dann plant Bernd mit.</div>`}
+    ${neu && html`<${TaskForm} m=${m} teile=${teile} api=${api} done=${() => setNeu(false)} />`}
+    ${ts.length ? ts.map(t => html`<${TaskDetail} t=${t} teile=${teile} api=${api} />`) : !neu && html`<div class="card small">Noch keine Aufgabe. Leg die Abgabe an, dann plant Bernd mit.</div>`}
     <div class="card col"><span class="b small">Notizen</span><textarea class="input" placeholder="Links, Bewertungskriterien, Literatur …" value=${m.notizen || ''} onChange=${e => save({ notizen: e.target.value })}></textarea></div>
   </div>`;
 }
-function TaskForm({ m, api, done }) {
-  const [f, setF] = useState({ titel: PRUEFUNGSFORM[m.pruefungsform] || 'Aufgabe', art: m.pruefungsform || '', abgabe: '', zeit: '23:59', umfang_seiten: '' });
+function TaskForm({ m, teile = [], api, done }) {
+  const [f, setF] = useState({ titel: PRUEFUNGSFORM[m.pruefungsform] || 'Aufgabe', art: m.pruefungsform || '', abgabe: '', zeit: '23:59', umfang_seiten: '', teilmodul_id: '' });
   const submit = async e => {
     e.preventDefault();
     const schritte = (SCHRITTE[f.art] || SCHRITTE._).map(text => ({ text, erledigt: false }));
-    const r = await api.upsert('tasks', { module_id: m.id, titel: f.titel, art: f.art, abgabe: f.abgabe ? combine(f.abgabe, f.zeit).toISOString() : null, umfang_seiten: f.umfang_seiten ? +f.umfang_seiten : null, schritte, status: 'offen' }, 'tasks');
+    const r = await api.upsert('tasks', { module_id: m.id, titel: f.titel, art: f.art, abgabe: f.abgabe ? combine(f.abgabe, f.zeit).toISOString() : null, umfang_seiten: f.umfang_seiten ? +f.umfang_seiten : null, schritte, status: 'offen', teilmodul_id: f.teilmodul_id || null }, 'tasks');
     if (r && f.abgabe) await api.upsert('events', { typ: 'abgabe', titel: `Abgabe: ${f.titel}`, start_at: combine(f.abgabe, f.zeit).toISOString(), ganztags: true, task_id: r.id }, 'events');
     if (r) { toast('Aufgabe angelegt'); api.replan(true); done(); }
   };
   return html`<form class="card" style="padding:2px 14px" onSubmit=${submit}>
     <label class="field">Titel<input value=${f.titel} onInput=${e => setF({ ...f, titel: e.target.value })} required /></label>
+    ${teile.length > 0 && html`<label class="field">Teilmodul<select value=${f.teilmodul_id} onChange=${e => setF({ ...f, teilmodul_id: e.target.value })}><option value="">ganzes Modul</option>${teile.map(t => html`<option value=${t.id}>${t.nr} ${t.name}</option>`)}</select></label>`}
     <label class="field">Art<select value=${f.art} onChange=${e => setF({ ...f, art: e.target.value })}>${Object.entries(PRUEFUNGSFORM).map(([k, v]) => html`<option value=${k}>${v}</option>`)}<option value="">Sonstiges</option></select></label>
     <label class="field">Abgabe am<input type="date" value=${f.abgabe} onInput=${e => setF({ ...f, abgabe: e.target.value })} /></label>
     <label class="field">Uhrzeit<input type="time" value=${f.zeit} onInput=${e => setF({ ...f, zeit: e.target.value })} /></label>
     <label class="field">Umfang (Seiten)<input type="number" min="0" value=${f.umfang_seiten} onInput=${e => setF({ ...f, umfang_seiten: e.target.value })} /></label>
     <div style="padding:10px 0"><button class="btn">Speichern</button></div></form>`;
 }
-function TaskDetail({ t, api }) {
+function TaskDetail({ t, teile = [], api }) {
   const [open, setOpen] = useState(false); const p = progress(t); const d = t.abgabe ? daysUntil(t.abgabe) : null;
   const save = patch => api.upsert('tasks', { id: t.id, ...patch }, 'tasks');
   const toggle = i => save({ schritte: t.schritte.map((s, j) => j === i ? { ...s, erledigt: !s.erledigt } : s) });
   return html`<div class="card col" style="gap:8px">
     <button class="between" style="background:none;border:0;padding:0;text-align:left;cursor:pointer" onClick=${() => setOpen(!open)}>
-      <div class="col" style="gap:1px"><span class="b" style="font-size:15px">${t.titel}</span><span class="tiny">${t.abgabe ? 'Abgabe ' + fmtDate(t.abgabe) + ' · ' + hm(new Date(t.abgabe)) : 'ohne Termin'}${t.umfang_seiten ? ' · ' + t.umfang_seiten + ' Seiten' : ''}</span></div>
+      <div class="col" style="gap:1px"><span class="b" style="font-size:15px">${t.titel}</span><span class="tiny">${teile.find(x => x.id === t.teilmodul_id) ? teile.find(x => x.id === t.teilmodul_id).nr + ' · ' : ''}${t.abgabe ? 'Abgabe ' + fmtDate(t.abgabe) + ' · ' + hm(new Date(t.abgabe)) : 'ohne Termin'}${t.umfang_seiten ? ' · ' + t.umfang_seiten + ' Seiten' : ''}</span></div>
       <span class=${'chip' + (d != null && d <= 7 && t.status === 'offen' ? ' dark' : '')}>${t.status === 'offen' ? (d == null ? 'offen' : d < 0 ? 'überfällig' : `in ${d} T.`) : t.status}</span></button>
     <div class="row"><div class="bar"><i style=${`width:${Math.max(p, 2)}%`}></i></div><span class="tiny b">${t.schritte?.filter(s => s.erledigt).length || 0} / ${t.schritte?.length || 0}</span></div>
     ${open && html`<div class="col" style="gap:0">
       ${(t.schritte || []).map((s, i) => html`<label class=${'check' + (s.erledigt ? ' done' : '')}><input type="checkbox" checked=${s.erledigt} onChange=${() => toggle(i)} /><span style="font-size:14px;font-weight:700">${s.text}</span></label>`)}
       ${t.schritte?.some(s => s.text.startsWith('Format-Check')) && html`<details style="margin:6px 0"><summary class="small b" style="cursor:pointer">Format-Check laut Leitfaden</summary><ul class="small" style="margin:6px 0;padding-left:18px">${FORMAT_CHECK.map(x => html`<li>${x}</li>`)}</ul></details>`}
       ${t.umfang_seiten && html`<label class="field">Seiten geschrieben<input type="number" min="0" max=${t.umfang_seiten} value=${t.seiten_geschrieben || 0} onChange=${e => save({ seiten_geschrieben: +e.target.value })} /></label>`}
+      ${teile.length > 0 && html`<label class="field">Teilmodul<select value=${t.teilmodul_id || ''} onChange=${e => save({ teilmodul_id: e.target.value || null })}><option value="">ganzes Modul</option>${teile.map(x => html`<option value=${x.id}>${x.nr} ${x.name.length > 34 ? x.name.slice(0, 32) + '…' : x.name}</option>`)}</select></label>`}
       <label class="field">Status<select value=${t.status} onChange=${e => save({ status: e.target.value })}><option value="offen">offen</option><option value="abgegeben">abgegeben</option><option value="bewertet">bewertet</option></select></label>
       <label class="field">Note dieser Leistung<input type="number" step="0.1" min="1" max="5" value=${t.note ?? ''} onChange=${e => save({ note: e.target.value === '' ? null : +e.target.value })} /></label>
       <div class="row" style="padding-top:8px"><a class="btn small" style="flex:1" href=${'#/timer/' + t.id}>Arbeitsphase starten</a>

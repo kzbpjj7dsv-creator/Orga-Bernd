@@ -340,3 +340,17 @@ create table if not exists eh_kurse (id uuid primary key default gen_random_uuid
 create table if not exists flashcards (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references auth.users on delete cascade, module_id uuid references modules on delete cascade, vorne text not null, hinten text not null, box int not null default 1, faellig date not null default current_date, created_at timestamptz default now());
 alter table profiles add column if not exists ical_token text unique;
 -- RLS/Grants wie oben für alle neuen Tabellen; Bucket 'nachweise' analog zu den anderen Buckets.
+
+-- Teilmodule (Lehr-/Lerngebiete laut Modulhandbuch), je mit eigener Dozentenfigur
+create table if not exists public.teilmodule (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  module_id uuid not null references public.modules on delete cascade,
+  nr text not null, name text not null, lp numeric, sort int default 0,
+  dozent jsonb not null default '{}'::jsonb, notizen text, created_at timestamptz default now()
+);
+alter table public.teilmodule enable row level security;
+create policy "eigene Daten" on public.teilmodule for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.teilmodule to authenticated;
+grant all on public.teilmodule to service_role;
+alter table public.tasks add column if not exists teilmodul_id uuid references public.teilmodule on delete set null;
