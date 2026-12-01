@@ -427,7 +427,12 @@ function Kalender({ st, api, datum, ansicht }) {
   const [ref, setRef] = useState(start); const [selDay, setSelDay] = useState(start); const [selEv, setSelEv] = useState(null);
   const merke = (d, v = view) => history.replaceState(null, '', `#/kalender/${isoDate(d)}/${v === 'Woche' ? 'woche' : 'monat'}`);
   const setView = v => { setViewS(v); localStorage.setItem('kal_view', v); merke(selDay, v); };
-  const waehle = d => { setSelDay(d); setSelEv(null); merke(d); };
+  const tap = useRef({ t: 0, d: null });
+  const waehle = (d, doppel = true) => {
+    const now = Date.now();
+    if (doppel && tap.current.d && sameDay(tap.current.d, d) && now - tap.current.t < 450) { tap.current = { t: 0, d: null }; go('#/eintrag/' + isoDate(d)); return; }
+    tap.current = { t: now, d }; setSelDay(d); setSelEv(null); merke(d);
+  };
   const H = window.innerWidth >= 768 ? 26 : 17;
   const mon = mondayOf(ref); const days = [...Array(7)].map((_, i) => addDays(mon, i));
   const evs = useMemo(() => expand(st.events, addDays(mon, -31), addDays(mon, 45)), [st.events, ref]);
@@ -440,17 +445,17 @@ function Kalender({ st, api, datum, ansicht }) {
   return html`<div class="hero"><div class="between"><h1>Kalender</h1><a href=${neuLink} aria-label="Eintrag hinzufügen" style="width:44px;height:44px;border-radius:22px;background:var(--t-stud);display:flex;align-items:center;justify-content:center"><${Icon} n="plus" color="#fff" /></a></div>
     <div class="seg">${['Monat', 'Woche'].map(v => html`<button class=${view === v ? 'on' : ''} onClick=${() => setView(v)}>${v}</button>`)}</div>
     <div class="between"><button class="back" onClick=${() => shift(-1)}>‹ zurück</button>
-      <button class="back b small" onClick=${() => { const t = new Date(); setRef(t); waehle(t); }}>${view === 'Woche' ? `${days[0].getDate()}. – ${days[6].getDate()}. ${MON[days[6].getMonth()]} ${days[6].getFullYear()}` : `${MON[ref.getMonth()]} ${ref.getFullYear()}`}</button>
+      <button class="back b small" onClick=${() => { const t = new Date(); setRef(t); waehle(t, false); }}>${view === 'Woche' ? `${days[0].getDate()}. – ${days[6].getDate()}. ${MON[days[6].getMonth()]} ${days[6].getFullYear()}` : `${MON[ref.getMonth()]} ${ref.getFullYear()}`}</button>
       <button class="back" onClick=${() => shift(1)}>weiter ›</button></div></div>
   <div class="content">
   ${view === 'Woche' ? html`<div class="week"><div class="hours">${[0, 6, 12, 18].map(x => html`<div style=${`height:${6 * H}px`}>${pad(x)}</div>`)}</div>
     ${days.map(d => {
       const list = amTag(d); const ds = dayStart(d); const ganz = list.filter(e => e.ganztags || e.typ === 'abgabe');
       return html`<div class="day"><div class=${'dh' + (sameDay(d, new Date()) ? ' today' : '') + (sameDay(d, selDay) && !sameDay(d, new Date()) ? ' picked' : '')} onClick=${() => waehle(d)}><small>${WT[d.getDay()]}</small><b>${d.getDate()}</b></div>
-        <div class="allday">${ganz.slice(0, 2).map(e => html`<div class="flag" title=${name(e)} onClick=${() => { waehle(d); setSelEv(e); }} style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</div>`)}${ganz.length > 2 ? html`<div class="tiny" style="text-align:center">+${ganz.length - 2}</div>` : ''}</div>
+        <div class="allday">${ganz.slice(0, 2).map(e => html`<div class="flag" title=${name(e)} onClick=${ev => { ev.stopPropagation(); waehle(d, false); setSelEv(e); }} style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</div>`)}${ganz.length > 2 ? html`<div class="tiny" style="text-align:center">+${ganz.length - 2}</div>` : ''}</div>
         <div class="lane" style=${`height:${24 * H}px`}>${list.filter(e => !e.ganztags && e.typ !== 'abgabe').map(e => {
           const s0 = Math.max(0, (e._s - ds) / 36e5), en = Math.min(24, (e._e - ds) / 36e5); const t = EVENT_TYPEN[e.typ] || EVENT_TYPEN.privat;
-          return html`<div class="ev" title=${`${name(e)} ${hm(e._s)}–${hm(e._e)}`} onClick=${() => { waehle(d); setSelEv(e); }} style=${`top:${s0 * H}px;height:${Math.max((en - s0) * H - 2, 8)}px;background:${t.farbe};color:${t.text}`}>${name(e)}</div>`;
+          return html`<div class="ev" title=${`${name(e)} ${hm(e._s)}–${hm(e._e)}`} onClick=${() => { waehle(d, false); setSelEv(e); }} style=${`top:${s0 * H}px;height:${Math.max((en - s0) * H - 2, 8)}px;background:${t.farbe};color:${t.text}`}>${name(e)}</div>`;
         })}</div></div>`;
     })}</div>` : html`<div class="card" style="padding:8px"><div class="month">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => html`<span class="wd">${x}</span>`)}
     ${month.map(d => {
@@ -459,6 +464,7 @@ function Kalender({ st, api, datum, ansicht }) {
         <span class="dn">${d.getDate()}</span>${list.slice(0, max).map(e => html`<span class="me" style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</span>`)}${list.length > max ? html`<span class="mm">+${list.length - max}</span>` : ''}</button>`;
     })}</div></div>`}
   <div class="between"><span class="h2">${fmtDate(selDay)}</span><a class="btn small" href=${neuLink}>+ Eintrag an diesem Tag</a></div>
+  <span class="tiny">Tipp: Doppelt auf einen Tag tippen, um direkt einen Termin einzutragen.</span>
   ${(() => { const list = amTag(selDay); return list.length ? list.map(e => html`<${EventRow} e=${e} onClick=${() => setSelEv(e)} />`) : html`<div class="card small">Keine Einträge.</div>`; })()}
   ${selEv && html`<div class="card col"><span class="b">${name(selEv)}</span><span class="small">${selEv.ganztags ? `${fmtDate(selEv._s)}${!sameDay(selEv._s, addDays(selEv._e, -1)) ? ' – ' + fmtDate(addDays(selEv._e, -1)) : ''} · ganztags` : `${fmtDate(selEv._s)} ${hm(selEv._s)}–${hm(selEv._e)}`}${selEv.ort ? ' · ' + selEv.ort : ''}</span>
     ${selEv.typ === 'erste_hilfe' && html`<a class="btn small" href=${'#/ehkurs/' + selEv.id}>Kurs-Details & Honorar</a>`}${selEv.typ === 'geburtstag' && html`<a class="btn small" href=${'#/geschenk/' + selEv.id}>Geschenkideen</a>`}<button class="btn small ghost" onClick=${() => del(selEv)}>Löschen</button></div>`}
@@ -678,6 +684,8 @@ function Einstellungen({ st, api }) {
     <div class="card col"><span class="b small">Wie frech ist Bernd? <span style="color:var(--accent)">${frech[(s.bernd_frechheit || 3) - 1]}</span></span>
       <input type="range" min="1" max="4" value=${s.bernd_frechheit || 3} onChange=${e => set({ bernd_frechheit: +e.target.value })} aria-label="Frechheit" />
       <label class="field">Schonmodus (heute lieb sein)<input type="checkbox" checked=${!!s.schonmodus} onChange=${e => set({ schonmodus: e.target.checked })} /></label>
+      <label class="field"><span class="col" style="gap:0">Erinnerung am Vorabend<span class="tiny">an alle Termine von morgen</span></span><input type="checkbox" checked=${s.vorabend !== false} onChange=${e => set({ vorabend: e.target.checked })} /></label>
+      ${s.vorabend !== false && html`<label class="field">Uhrzeit Vorabend-Erinnerung<select value=${s.vorabend_uhr || '20:00'} onChange=${e => set({ vorabend_uhr: e.target.value })}>${['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'].map(x => html`<option>${x}</option>`)}</select></label>`}
       <label class="field"><span class="col" style="gap:0">Benachrichtigungen<span class="tiny">auf jedem Gerät einmal aktivieren</span></span><button class="btn small" onClick=${pushAktivieren}>Aktivieren</button></label></div>
     <span class="tiny b">DIENSTE & KALENDER</span>
     <div class="card" style="padding:2px 14px">

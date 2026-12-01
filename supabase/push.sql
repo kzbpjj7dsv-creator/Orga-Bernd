@@ -22,5 +22,6 @@ select cron.schedule('bernd-push', '*/15 * * * *', $$
     url := 'https://dpuwdgqqcstjitrcfnmg.supabase.co/functions/v1/bernd-push',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-bernd-secret', (select value from public.app_secrets where key = 'cron_secret')),
-    body := '{}'::jsonb)
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000)
 $$);

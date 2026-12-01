@@ -21,6 +21,21 @@ function local(d: Date) {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour % 24, min: +p.minute, day: +p.day };
 }
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const hm = (d: string) => new Intl.DateTimeFormat("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(d));
+// Findet ein Termin (auch wiederholt) am lokalen Datum `tag` (YYYY-MM-DD) statt?
+function amTag(e: any, tag: string) {
+  const s = local(new Date(e.start_at)).date;
+  if (!e.wiederholung) return s === tag;
+  if (tag < s) return false;
+  const p = Object.fromEntries(String(e.wiederholung).split(";").map((x: string) => x.split("=")));
+  const iv = +(p.INTERVAL || 1); const diff = daysBetween(s, tag);
+  if (p.UNTIL && tag > p.UNTIL) return false;
+  if (p.FREQ === "DAILY") return diff % iv === 0;
+  if (p.FREQ === "WEEKLY") return diff % 7 === 0 && (diff / 7) % iv === 0;
+  if (p.FREQ === "MONTHLY") return s.slice(8) === tag.slice(8);
+  if (p.FREQ === "YEARLY") return s.slice(5) === tag.slice(5);
+  return false;
+}
 
 Deno.serve(async (req) => {
   const { data: sec } = await sb.from("app_secrets").select("key,value");
@@ -80,6 +95,21 @@ Deno.serve(async (req) => {
         .gte("start_at", new Date(now.getTime() + 2 * 36e5).toISOString()).lte("start_at", new Date(now.getTime() + 36 * 36e5).toISOString());
       for (const d of ds || []) if (local(new Date(d.start_at)).date === morgen)
         msgs.push({ key: `pack:${d.id}`, title: `Morgen ${d.titel || "Dienst"}`, body: frech >= 3 ? "Packliste checken! Ohne Ladekabel bist du morgen nur halb so lustig." : "Denk an deine Packliste für morgen.", url: "./#/packliste" });
+    }
+    // Erinnerung am Vorabend an alle Termine von morgen (Standard 20 Uhr, in den Einstellungen änderbar)
+    const vh = +(String(set.vorabend_uhr || "20:00").split(":")[0]);
+    if (set.vorabend !== false && L.hour === vh) {
+      const morgen = local(new Date(now.getTime() + 864e5)).date;
+      const { data: alle } = await sb.from("events").select("id,typ,titel,start_at,ganztags,wiederholung,ort").eq("user_id", uid)
+        .or(`wiederholung.not.is.null,and(start_at.gte.${new Date(now.getTime() - 2 * 864e5).toISOString()},start_at.lte.${new Date(now.getTime() + 3 * 864e5).toISOString()})`);
+      const morgenEv = (alle || []).filter((e: any) => !["arbeitsphase", "ruhezeit", "dienst", "abgabe"].includes(e.typ) && amTag(e, morgen));
+      const geb = morgenEv.filter((e: any) => e.typ === "geburtstag"); const rest = morgenEv.filter((e: any) => e.typ !== "geburtstag")
+        .sort((a: any, b: any) => (a.ganztags ? 0 : 1) - (b.ganztags ? 0 : 1) || Date.parse(a.start_at) - Date.parse(b.start_at));
+      for (const g of geb) msgs.push({ key: `geb:${g.id}:${morgen}`, title: "Morgen ist Geburtstag 🎂", body: `${g.titel || "Jemand"} hat morgen Geburtstag. Geschenk schon da?`, url: "./#/geschenk/" + g.id });
+      if (rest.length) {
+        const txt = rest.slice(0, 4).map((e: any) => `${e.titel}${e.ganztags ? "" : " um " + hm(e.start_at)}${e.ort ? " (" + e.ort + ")" : ""}`).join(", ") + (rest.length > 4 ? ` und ${rest.length - 4} weitere` : "");
+        msgs.push({ key: `vorabend:${morgen}`, title: rest.length === 1 ? "Morgen steht an" : `Morgen: ${rest.length} Termine`, body: txt, url: "./#/kalender/" + morgen });
+      }
     }
     // Zertifikate: 90, 30, 7 Tage vor Ablauf (9 Uhr)
     if (L.hour === 9) {
