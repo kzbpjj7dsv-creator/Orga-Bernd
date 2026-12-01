@@ -800,3 +800,4 @@ function App() {
   return session ? html`<${Main} user=${session.user} />` : html`<${Login} />`;
 }
 render(html`<${App} />`, document.getElementById('root'));
+window.berndLaeuft = true;

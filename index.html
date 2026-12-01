@@ -18,6 +18,20 @@
 </head>
 <body>
 <div id="root"><div class="center"><b>Bernd wacht auf …</b></div></div>
+<script>
+// Notfall-Anzeige: Falls die App nicht startet, Fehler zeigen und Neuladen ohne alten Cache anbieten
+window.berndFehler = function (msg) {
+  var r = document.getElementById('root'); if (!r || window.berndLaeuft) return;
+  r.innerHTML = '<div class="center" style="flex-direction:column;gap:12px;padding:24px;text-align:center"><b>Bernd ist gestolpert.</b><span style="font-size:13px;max-width:520px;word-break:break-word">' + String(msg).replace(/</g, '&lt;') + '</span><button class="btn" id="reset">Neu laden (Cache leeren)</button></div>';
+  document.getElementById('reset').onclick = async function () {
+    try { var regs = await navigator.serviceWorker.getRegistrations(); for (var g of regs) await g.unregister(); var ks = await caches.keys(); for (var k of ks) await caches.delete(k); } catch (e) {}
+    location.reload();
+  };
+};
+window.addEventListener('error', function (e) { berndFehler(e.message || 'Unbekannter Fehler'); });
+window.addEventListener('unhandledrejection', function (e) { berndFehler((e.reason && e.reason.message) || e.reason); });
+setTimeout(function () { if (!window.berndLaeuft) berndFehler('Die App hat nach 12 Sekunden nicht gestartet.'); }, 12000);
+</script>
 <script type="module" src="js/app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
