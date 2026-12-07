@@ -1,11 +1,11 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=16';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=16';
-import { berndSVG } from './bernd.js?v=16';
-import { makeMehr } from './mehr.js?v=16';
-import { makeMehr2 } from './mehr2.js?v=16';
-import { planeWoche } from './planer.js?v=16';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=17';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=17';
+import { berndSVG } from './bernd.js?v=17';
+import { makeMehr } from './mehr.js?v=17';
+import { makeMehr2 } from './mehr2.js?v=17';
+import { planeWoche } from './planer.js?v=17';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -507,27 +507,66 @@ function Kalender({ st, api, datum, ansicht }) {
   const name = e => e.titel || EVENT_TYPEN[e.typ]?.label || 'Termin';
   const amTag = d => { const ds = dayStart(d), de = addDays(ds, 1); return evs.filter(e => e._e > ds && e._s < de).sort((a, b) => (b.ganztags ? 1 : 0) - (a.ganztags ? 1 : 0) || a._s - b._s); };
   const neuLink = '#/eintrag/' + isoDate(selDay);
+  const tageDiff = (a, b) => Math.round((dayStart(b) - dayStart(a)) / 864e5);
+  // Termine als Balken: ein Balken von Start- bis Endtag. Endet ein Termin mit Uhrzeit am Folgetag bis 12 Uhr
+  // (24er, Nachtdienst), zählt nur der Starttag. Gleiche Termine an aufeinanderfolgenden Tagen werden verbunden.
+  const spannen = (von, bis, nurGanz) => {
+    const items = [];
+    for (const e of evs) {
+      if (nurGanz ? !(e.ganztags || e.typ === 'abgabe') : e.typ === 'ruhezeit') continue;
+      const a = dayStart(e._s); let z = dayStart(new Date(e._e.getTime() - 1));
+      if (!e.ganztags && z > a && e._e - z <= 12 * 36e5) z = addDays(z, -1);
+      if (z < a) z = a;
+      if (z < dayStart(von) || a > dayStart(bis)) continue;
+      items.push({ e, a, z, key: e.typ + '|' + name(e) });
+    }
+    items.sort((x, y) => x.a - y.a || y.z - x.z || x.e._s - y.e._s);
+    const out = [];
+    for (const it of items) {
+      const verbinden = !['arbeitsphase', 'dienst'].includes(it.e.typ);
+      const m = out.find(x => x.key === it.key && (verbinden ? it.a <= addDays(x.z, 1) : +x.a === +it.a && +x.z === +it.z));
+      if (m) { if (it.z > m.z) m.z = it.z; } else out.push({ ...it });
+    }
+    return out;
+  };
+  const reihen = (w0, sp, maxL) => {
+    const w6 = addDays(w0, 6), segs = [];
+    for (const x of sp) { if (x.z < w0 || x.a > w6) continue; segs.push({ ...x, c0: Math.max(0, tageDiff(w0, x.a)), c1: Math.min(6, tageDiff(w0, x.z)), links: x.a < w0, rechts: x.z > w6 }); }
+    segs.sort((x, y) => x.c0 - y.c0 || (y.c1 - y.c0) - (x.c1 - x.c0) || (y.e.ganztags ? 1 : 0) - (x.e.ganztags ? 1 : 0) || x.e._s - y.e._s);
+    const belegt = [], mehr = Array(7).fill(0), gezeigt = [];
+    for (const x of segs) {
+      let l = 0; while (l < maxL && belegt[l] && belegt[l].slice(x.c0, x.c1 + 1).some(Boolean)) l++;
+      if (l >= maxL) { for (let c = x.c0; c <= x.c1; c++) mehr[c]++; continue; }
+      belegt[l] = belegt[l] || Array(7).fill(false); for (let c = x.c0; c <= x.c1; c++) belegt[l][c] = true; gezeigt.push({ ...x, l });
+    }
+    return { gezeigt, mehr };
+  };
+  const balken = (x, cls, versatz = 0) => html`<span class=${cls + (x.links ? ' l' : '') + (x.rechts ? ' r' : '')} title=${name(x.e)} style=${`grid-column:${x.c0 + 1 + versatz} / ${x.c1 + 2 + versatz};grid-row:${x.l + (cls === 'mb' ? 2 : 1)};background:${EVENT_TYPEN[x.e.typ]?.farbe};color:${EVENT_TYPEN[x.e.typ]?.text}`}>${!x.e.ganztags && x.c0 === x.c1 && window.innerWidth >= 768 ? hm(x.e._s) + ' ' : ''}${name(x.e)}</span>`;
+  const desk = window.innerWidth >= 768;
   return html`<div class="hero"><div class="between"><h1>Kalender</h1><a href=${neuLink} aria-label="Eintrag hinzufügen" style="width:44px;height:44px;border-radius:22px;background:var(--t-stud);display:flex;align-items:center;justify-content:center"><${Icon} n="plus" color="#fff" /></a></div>
     <div class="seg">${['Monat', 'Woche'].map(v => html`<button class=${view === v ? 'on' : ''} onClick=${() => setView(v)}>${v}</button>`)}</div>
     <div class="between"><button class="back" onClick=${() => shift(-1)}>‹ zurück</button>
       <button class="back b small" onClick=${() => { const t = new Date(); setRef(t); waehle(t, false); }}>${view === 'Woche' ? `${days[0].getDate()}. – ${days[6].getDate()}. ${MON[days[6].getMonth()]} ${days[6].getFullYear()}` : `${MON[ref.getMonth()]} ${ref.getFullYear()}`}</button>
       <button class="back" onClick=${() => shift(1)}>weiter ›</button></div></div>
   <div class="content">
-  ${view === 'Woche' ? html`<div class="week"><div class="hours">${[0, 6, 12, 18].map(x => html`<div style=${`height:${6 * H}px`}>${pad(x)}</div>`)}</div>
+  ${view === 'Woche' ? (() => { const wl = desk ? 3 : 2; const { gezeigt, mehr } = reihen(days[0], spannen(days[0], days[6], true), wl); return html`
+    <div class="wkgrid">${days.map((d, i) => html`<div style=${`grid-column:${i + 2}`} class=${'dh' + (sameDay(d, new Date()) ? ' today' : '') + (sameDay(d, selDay) && !sameDay(d, new Date()) ? ' picked' : '')} onClick=${() => waehle(d)}><small>${WT[d.getDay()]}</small><b>${d.getDate()}</b></div>`)}</div>
+    <div class="wkgrid wkall" style=${`grid-template-rows:repeat(${wl},18px) 12px`}>${days.map((d, i) => html`<div class="wkcell" style=${`grid-column:${i + 2};grid-row:1 / -1`} onClick=${() => waehle(d)}>${mehr[i] ? html`<span class="mm">+${mehr[i]}</span>` : ''}</div>`)}${gezeigt.map(x => balken(x, 'wb', 1))}</div>
+    <div class="week"><div class="hours">${[0, 6, 12, 18].map(x => html`<div style=${`height:${6 * H}px`}>${pad(x)}</div>`)}</div>
     ${days.map(d => {
-      const list = amTag(d); const ds = dayStart(d); const ganz = list.filter(e => e.ganztags || e.typ === 'abgabe');
-      return html`<div class="day"><div class=${'dh' + (sameDay(d, new Date()) ? ' today' : '') + (sameDay(d, selDay) && !sameDay(d, new Date()) ? ' picked' : '')} onClick=${() => waehle(d)}><small>${WT[d.getDay()]}</small><b>${d.getDate()}</b></div>
-        <div class="allday">${ganz.slice(0, 2).map(e => html`<div class="flag" title=${name(e)} onClick=${ev => { ev.stopPropagation(); waehle(d, false); setSelEv(e); }} style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</div>`)}${ganz.length > 2 ? html`<div class="tiny" style="text-align:center">+${ganz.length - 2}</div>` : ''}</div>
+      const list = amTag(d); const ds = dayStart(d);
+      return html`<div class="day">
         <div class="lane" style=${`height:${24 * H}px`}>${list.filter(e => !e.ganztags && e.typ !== 'abgabe').map(e => {
           const s0 = Math.max(0, (e._s - ds) / 36e5), en = Math.min(24, (e._e - ds) / 36e5); const t = EVENT_TYPEN[e.typ] || EVENT_TYPEN.privat;
-          return html`<div class="ev" title=${`${name(e)} ${hm(e._s)}–${hm(e._e)}`} onClick=${() => { waehle(d, false); setSelEv(e); }} style=${`top:${s0 * H}px;height:${Math.max((en - s0) * H - 2, 8)}px;background:${t.farbe};color:${t.text}`}>${name(e)}</div>`;
+          return html`<div class="ev" title=${`${name(e)} ${hm(e._s)}–${hm(e._e)}`} onClick=${() => { waehle(d, false); setSelEv(e); }} style=${`top:${s0 * H}px;height:${Math.max((en - s0) * H - 2, 8)}px;background:${t.farbe};color:${t.text}`}>${e._s < ds ? '… ' : ''}${name(e)}</div>`;
         })}</div></div>`;
-    })}</div>` : html`<div class="card" style="padding:8px"><div class="month">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => html`<span class="wd">${x}</span>`)}
-    ${month.map(d => {
-      const list = amTag(d); const inMonth = d.getMonth() === ref.getMonth(); const max = window.innerWidth >= 768 ? 4 : 3;
-      return html`<button class=${(sameDay(d, selDay) ? 'sel ' : '') + (sameDay(d, new Date()) ? 'heute' : '')} style=${inMonth ? '' : 'opacity:.4'} onClick=${() => waehle(d)}>
-        <span class="dn">${d.getDate()}</span>${list.slice(0, max).map(e => html`<span class="me" style=${`background:${EVENT_TYPEN[e.typ]?.farbe};color:${EVENT_TYPEN[e.typ]?.text}`}>${name(e)}</span>`)}${list.length > max ? html`<span class="mm">+${list.length - max}</span>` : ''}</button>`;
-    })}</div></div>`}
+    })}</div>`; })() : (() => { const ml = desk ? 4 : 3; const sp = spannen(month[0], month[41], false); return html`<div class="card" style="padding:8px"><div class="month"><div class="mhead">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => html`<span class="wd">${x}</span>`)}</div>
+    ${[0, 1, 2, 3, 4, 5].map(w => { const w0 = month[w * 7]; const { gezeigt, mehr } = reihen(w0, sp, ml); const wt = month.slice(w * 7, w * 7 + 7);
+      return html`<div class="mrow" style=${`grid-template-rows:${desk ? 26 : 22}px repeat(${ml},${desk ? 19 : 15}px) ${desk ? 16 : 13}px`}>
+        ${wt.map((d, i) => html`<button class=${(sameDay(d, selDay) ? 'sel ' : '') + (sameDay(d, new Date()) ? 'heute' : '')} style=${`grid-column:${i + 1};grid-row:1 / -1;${d.getMonth() === ref.getMonth() ? '' : 'opacity:.4'}`} onClick=${() => waehle(d)}>
+          <span class="dn">${d.getDate()}</span>${mehr[i] ? html`<span class="mm">+${mehr[i]}</span>` : ''}</button>`)}
+        ${gezeigt.map(x => balken(x, 'mb'))}</div>`; })}
+    </div></div>`; })()}
   <div class="between"><span class="h2">${fmtDate(selDay)}</span><a class="btn small" href=${neuLink}>+ Eintrag an diesem Tag</a></div>
   <span class="tiny">Tipp: Doppelt auf einen Tag tippen, um direkt einen Termin einzutragen.</span>
   ${(() => { const list = amTag(selDay); return list.length ? list.map(e => html`<${EventRow} e=${e} onClick=${() => setSelEv(e)} />`) : html`<div class="card small">Keine Einträge.</div>`; })()}
