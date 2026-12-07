@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="css/app.css?v=19">
+<link rel="stylesheet" href="css/app.css?v=20">
 </head>
 <body>
 <div id="root"><div class="center"><b>Bernd wacht auf …</b></div></div>
@@ -32,7 +32,7 @@ window.addEventListener('error', function (e) { berndFehler(e.message || 'Unbeka
 window.addEventListener('unhandledrejection', function (e) { berndFehler((e.reason && e.reason.message) || e.reason); });
 setTimeout(function () { if (!window.berndLaeuft) berndFehler('Die App hat nach 12 Sekunden nicht gestartet.'); }, 12000);
 </script>
-<script type="module" src="js/app.js?v=19"></script>
+<script type="module" src="js/app.js?v=20"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

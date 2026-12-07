@@ -1,4 +1,4 @@
-export const APP_VERSION = 19;
+export const APP_VERSION = 20;
 // Startdaten aus Studienverlaufsplan (Modulhandbuch 02/2026) und BPO Anlage 4 (inkl. Änderung 41/2025)
 // Schwerpunkt Pädagogik. gewicht = Gewicht für die Gesamtnote; benotet=false -> "bestanden/nicht bestanden".
 export const MODULE_SEED = [
@@ -101,11 +101,11 @@ export const EVENT_TYPEN = {
   abgabe: { label: 'Abgabe', farbe: '#FBC28C', text: '#3D1418' },          // Orange
   urlaub: { label: 'Urlaub', farbe: '#CDB6EE', text: '#3D1418' },          // Lila
   arbeitsphase: { label: 'Arbeitsphase', farbe: '#B8E6D0', text: '#3D1418' }, // Mint
-  schule: { label: 'Schule', farbe: '#9FD9DC', text: '#3D1418' },          // Türkis
-  uni: { label: 'Uni-Präsenz', farbe: '#C6DAA9', text: '#3D1418' },        // Salbei
-  online: { label: 'Online-Termin', farbe: '#CFD8E4', text: '#3D1418' },   // Graublau
-  erste_hilfe: { label: 'Erste-Hilfe-Kurs', farbe: '#E7D3B3', text: '#3D1418' }, // Sand
-  sport: { label: 'Sport', farbe: '#DCEDA2', text: '#3D1418' },            // Limette
+  schule: { label: 'Schule', farbe: '#6FA7AE', text: '#1F2A2C' },          // Petrol
+  uni: { label: 'Uni-Präsenz', farbe: '#E7D3B3', text: '#3D1418' },        // Sand
+  online: { label: 'Online-Termin', farbe: '#9AA8BC', text: '#1F2530' },   // Schiefer
+  erste_hilfe: { label: 'Erste-Hilfe-Kurs', farbe: '#D9967A', text: '#3D1418' }, // Terrakotta
+  sport: { label: 'Sport', farbe: '#8DBF7E', text: '#1F2E1B' },            // Grün
   ruhezeit: { label: 'Ruhezeit', farbe: '#ECE6E8', text: '#7A5C61' },      // Hellgrau
 };
 
