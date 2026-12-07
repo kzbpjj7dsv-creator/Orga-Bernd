@@ -150,3 +150,9 @@ nav.tabs .side-only{display:none}
   .split > .col{gap:10px}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.dvrow{display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;align-items:center}
+.dvrow .dvname{grid-column:1 / -1;min-height:36px}
+.dvrow .dvzeit{min-height:36px;min-width:0;font-size:14px;padding:0 8px}
+.dvrow+.dvrow{margin-top:6px}
+.dvrow .btn{width:auto;padding:0 12px}

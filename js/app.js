@@ -1,11 +1,11 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=17';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=17';
-import { berndSVG } from './bernd.js?v=17';
-import { makeMehr } from './mehr.js?v=17';
-import { makeMehr2 } from './mehr2.js?v=17';
-import { planeWoche } from './planer.js?v=17';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=18';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=18';
+import { berndSVG } from './bernd.js?v=18';
+import { makeMehr } from './mehr.js?v=18';
+import { makeMehr2 } from './mehr2.js?v=18';
+import { planeWoche } from './planer.js?v=18';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -767,6 +767,26 @@ function KalAbo({ st, api }) {
     : html`<button class="btn small" onClick=${neu}>Privaten Kalender-Link erstellen</button>`}
     <span class="tiny">Der Link ist geheim wie ein Passwort: Wer ihn hat, sieht deine Termine. Ruhezeiten werden nicht übertragen.</span></div>`;
 }
+function Dienstvorlagen({ st, api }) {
+  const [neu, setNeu] = useState({ kuerzel: '', start_zeit: '08:00', ende_zeit: '16:00', ruhezeit_danach: false });
+  const save = (x, patch) => api.upsert('shift_templates', { id: x.id, ...patch }, 'shifts');
+  const liste = [...st.shifts].sort((a, b) => a.start_zeit.localeCompare(b.start_zeit) || a.kuerzel.localeCompare(b.kuerzel));
+  return html`<span class="h2">Dienstvorlagen</span>
+    <div class="card col" style="gap:8px">${liste.map(x => html`<div class="dvrow">
+      <input class="input dvname" value=${x.kuerzel} onChange=${e => e.target.value && save(x, { kuerzel: e.target.value })} aria-label="Name" />
+      <input class="input dvzeit" type="time" value=${x.start_zeit.slice(0, 5)} onChange=${e => save(x, { start_zeit: e.target.value })} aria-label="Beginn" />
+      <input class="input dvzeit" type="time" value=${x.ende_zeit.slice(0, 5)} onChange=${e => save(x, { ende_zeit: e.target.value })} aria-label="Ende" />
+      <label class="tiny row" style="gap:4px"><input type="checkbox" checked=${x.ruhezeit_danach} onChange=${e => save(x, { ruhezeit_danach: e.target.checked })} />Ruhezeit</label>
+      <button class="btn ghost small" style="width:auto;padding:0 10px" onClick=${() => confirm(`Vorlage „${x.kuerzel}“ löschen? Eingetragene Dienste bleiben erhalten.`) && api.remove('shift_templates', x.id, 'shifts')} aria-label="Löschen">✕</button></div>`)}
+      <div class="dvrow" style="border-top:1px solid var(--line);padding-top:8px">
+        <input class="input dvname" placeholder="Neuer Dienst" value=${neu.kuerzel} onInput=${e => setNeu({ ...neu, kuerzel: e.target.value })} />
+        <input class="input dvzeit" type="time" value=${neu.start_zeit} onInput=${e => setNeu({ ...neu, start_zeit: e.target.value })} />
+        <input class="input dvzeit" type="time" value=${neu.ende_zeit} onInput=${e => setNeu({ ...neu, ende_zeit: e.target.value })} />
+        <label class="tiny row" style="gap:4px"><input type="checkbox" checked=${neu.ruhezeit_danach} onChange=${e => setNeu({ ...neu, ruhezeit_danach: e.target.checked })} />Ruhezeit</label>
+        <button class="btn small" style="width:auto;padding:0 12px" onClick=${async () => { if (!neu.kuerzel) return toast('Bitte einen Namen eingeben'); if (await api.upsert('shift_templates', neu, 'shifts')) setNeu({ ...neu, kuerzel: '' }); }}>+</button></div>
+      <span class="tiny">Endet ein Dienst früher als er beginnt, geht er bis in den nächsten Tag.</span></div>`;
+}
+
 function Einstellungen({ st, api }) {
   const s = st.profile?.settings || {};
   const set = patch => api.saveProfile({ settings: { ...s, ...patch } });
@@ -801,6 +821,7 @@ function Einstellungen({ st, api }) {
     <${KalAbo} st=${st} api=${api} />
     <span class="tiny b">AUSSEHEN</span>
     <div class="card" style="padding:2px 14px"><label class="field">Nachtmodus<select value=${s.nachtmodus || 'sonnenuntergang'} onChange=${e => set({ nachtmodus: e.target.value })}><option value="sonnenuntergang">automatisch abends</option><option value="immer">immer</option><option value="nie">nie</option></select></label></div>
+    <${Dienstvorlagen} st=${st} api=${api} />
     <button class="btn ghost small" onClick=${async () => { try { for (const g of await navigator.serviceWorker.getRegistrations()) await g.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) {} location.reload(); }}>App neu laden (Cache leeren)</button>
     <div class="tiny" style="text-align:center;padding:6px 0">App-Version ${APP_VERSION}</div>
   </div>`;

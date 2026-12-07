@@ -1,5 +1,5 @@
 // Etappe 2: Finanzen, Stipendium, Steuern, Nachschlagen, Urlaub, Dozierende, Bernd & Outfits, Brainstorming
-import { TOC_SH } from './toc-sh.js?v=17';
+import { TOC_SH } from './toc-sh.js?v=18';
 
 export function makeMehr(C) {
   const { html, useState, useEffect, useMemo, sb, Icon, Bernd, Back, toast, go, fmtDate, isoDate, addDays, dayStart, daysUntil, pad } = C;

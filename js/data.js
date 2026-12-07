@@ -1,4 +1,4 @@
-export const APP_VERSION = 17;
+export const APP_VERSION = 18;
 // Startdaten aus Studienverlaufsplan (Modulhandbuch 02/2026) und BPO Anlage 4 (inkl. Änderung 41/2025)
 // Schwerpunkt Pädagogik. gewicht = Gewicht für die Gesamtnote; benotet=false -> "bestanden/nicht bestanden".
 export const MODULE_SEED = [
@@ -56,6 +56,11 @@ export const SHIFT_SEED = [
   { kuerzel: 'KTW 3 Tag', start_zeit: '08:00', ende_zeit: '19:00', ruhezeit_danach: false },
   { kuerzel: 'KTW 3 Nacht', start_zeit: '20:00', ende_zeit: '07:00', ruhezeit_danach: true },
   { kuerzel: 'KTW 4', start_zeit: '09:00', ende_zeit: '20:00', ruhezeit_danach: false },
+  { kuerzel: 'R12-2 Nacht', start_zeit: '19:00', ende_zeit: '07:00', ruhezeit_danach: true },
+  { kuerzel: 'Verfüger Tag', start_zeit: '07:00', ende_zeit: '19:00', ruhezeit_danach: false },
+  { kuerzel: 'Verfüger Nacht', start_zeit: '19:00', ende_zeit: '07:00', ruhezeit_danach: true },
+  { kuerzel: 'Praxistag', start_zeit: '08:00', ende_zeit: '16:00', ruhezeit_danach: false },
+  { kuerzel: 'Besprechung', start_zeit: '09:00', ende_zeit: '11:00', ruhezeit_danach: false },
 ];
 
 // Teilschritt-Vorlagen je Prüfungsart (Leitfaden Ostfalia: Format-Check vor Abgabe)
