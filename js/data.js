@@ -1,4 +1,4 @@
-export const APP_VERSION = 18;
+export const APP_VERSION = 19;
 // Startdaten aus Studienverlaufsplan (Modulhandbuch 02/2026) und BPO Anlage 4 (inkl. Änderung 41/2025)
 // Schwerpunkt Pädagogik. gewicht = Gewicht für die Gesamtnote; benotet=false -> "bestanden/nicht bestanden".
 export const MODULE_SEED = [
@@ -93,19 +93,20 @@ export const TODO_LISTEN = [
 ];
 
 export const EVENT_TYPEN = {
-  dienst: { label: 'Dienst', farbe: '#8C1C2B', text: '#FFFFFF' },
-  arbeitsphase: { label: 'Arbeitsphase', farbe: '#F6C1CB', text: '#3D1418' },
-  schule: { label: 'Schule', farbe: '#5E3A4A', text: '#FFFFFF' },
-  uni: { label: 'Uni-Präsenz', farbe: '#5E3A4A', text: '#FFFFFF' },
-  online: { label: 'Online-Termin', farbe: '#D9536A', text: '#FFFFFF' },
-  abgabe: { label: 'Abgabe', farbe: '#A3202E', text: '#FFFFFF' },
-  erste_hilfe: { label: 'Erste-Hilfe-Kurs', farbe: '#B4413F', text: '#FFFFFF' },
-  urlaub: { label: 'Urlaub', farbe: '#E8A33D', text: '#3D1418' },
-  sport: { label: 'Sport', farbe: '#008BA8', text: '#FFFFFF' },
-  geburtstag: { label: 'Geburtstag', farbe: '#8152B5', text: '#FFFFFF' },
-  privat: { label: 'Privat', farbe: '#8A7F82', text: '#FFFFFF' },
-  dlrg: { label: 'DLRG', farbe: '#C8344A', text: '#FFFFFF' },
-  ruhezeit: { label: 'Ruhezeit', farbe: '#EADFE2', text: '#6E3D42' },
+  // Pastellfarben, Schrift überall dunkel für gute Lesbarkeit
+  privat: { label: 'Privat', farbe: '#F4A7A7', text: '#3D1418' },          // Rot
+  dienst: { label: 'Dienst', farbe: '#F7B8D4', text: '#3D1418' },          // Rosa/Pink
+  dlrg: { label: 'DLRG', farbe: '#FBE38E', text: '#3D1418' },              // Gelb
+  geburtstag: { label: 'Geburtstag', farbe: '#A9CBF2', text: '#3D1418' },  // Blau
+  abgabe: { label: 'Abgabe', farbe: '#FBC28C', text: '#3D1418' },          // Orange
+  urlaub: { label: 'Urlaub', farbe: '#CDB6EE', text: '#3D1418' },          // Lila
+  arbeitsphase: { label: 'Arbeitsphase', farbe: '#B8E6D0', text: '#3D1418' }, // Mint
+  schule: { label: 'Schule', farbe: '#9FD9DC', text: '#3D1418' },          // Türkis
+  uni: { label: 'Uni-Präsenz', farbe: '#C6DAA9', text: '#3D1418' },        // Salbei
+  online: { label: 'Online-Termin', farbe: '#CFD8E4', text: '#3D1418' },   // Graublau
+  erste_hilfe: { label: 'Erste-Hilfe-Kurs', farbe: '#E7D3B3', text: '#3D1418' }, // Sand
+  sport: { label: 'Sport', farbe: '#DCEDA2', text: '#3D1418' },            // Limette
+  ruhezeit: { label: 'Ruhezeit', farbe: '#ECE6E8', text: '#7A5C61' },      // Hellgrau
 };
 
 // Bernds Sprüche: [Stimmung][Frechheitsstufe 1-4]

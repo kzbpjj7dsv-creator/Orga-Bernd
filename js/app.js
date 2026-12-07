@@ -1,11 +1,11 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=18';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=18';
-import { berndSVG } from './bernd.js?v=18';
-import { makeMehr } from './mehr.js?v=18';
-import { makeMehr2 } from './mehr2.js?v=18';
-import { planeWoche } from './planer.js?v=18';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=19';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=19';
+import { berndSVG } from './bernd.js?v=19';
+import { makeMehr } from './mehr.js?v=19';
+import { makeMehr2 } from './mehr2.js?v=19';
+import { planeWoche } from './planer.js?v=19';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -572,7 +572,7 @@ function Kalender({ st, api, datum, ansicht }) {
   ${(() => { const list = amTag(selDay); return list.length ? list.map(e => html`<${EventRow} e=${e} onClick=${() => setSelEv(e)} />`) : html`<div class="card small">Keine Einträge.</div>`; })()}
   ${selEv && html`<div class="card col"><span class="b">${name(selEv)}</span><span class="small">${selEv.ganztags ? `${fmtDate(selEv._s)}${!sameDay(selEv._s, addDays(selEv._e, -1)) ? ' – ' + fmtDate(addDays(selEv._e, -1)) : ''} · ganztags` : `${fmtDate(selEv._s)} ${hm(selEv._s)}–${hm(selEv._e)}`}${selEv.ort ? ' · ' + selEv.ort : ''}</span>
     ${selEv.typ === 'erste_hilfe' && html`<a class="btn small" href=${'#/ehkurs/' + selEv.id}>Kurs-Details & Honorar</a>`}${selEv.typ === 'geburtstag' && html`<a class="btn small" href=${'#/geschenk/' + selEv.id}>Geschenkideen</a>`}<button class="btn small ghost" onClick=${() => del(selEv)}>Löschen</button></div>`}
-  ${view === 'Woche' ? html`<div class="legend">${['dienst', 'ruhezeit', 'arbeitsphase', 'uni', 'schule', 'online', 'erste_hilfe', 'privat'].map(k => html`<span><i style=${`background:${EVENT_TYPEN[k].farbe}`}></i>${EVENT_TYPEN[k].label}</span>`)}</div>` : ''}
+  ${view === 'Woche' ? html`<div class="legend">${['dienst', 'ruhezeit', 'arbeitsphase', 'uni', 'schule', 'online', 'erste_hilfe', 'dlrg', 'privat', 'geburtstag', 'abgabe', 'urlaub', 'sport'].map(k => html`<span><i style=${`background:${EVENT_TYPEN[k].farbe}`}></i>${EVENT_TYPEN[k].label}</span>`)}</div>` : ''}
   <button class="btn ghost small" onClick=${() => api.replan(false)}>Bernd neu planen lassen</button>
   </div>`;
 }
