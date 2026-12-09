@@ -12,6 +12,7 @@ const LINES: Record<string, string[][]> = {
   abgabe7: [["In einer Woche ist Abgabe: {t}. Du hast Zeit, nutz sie."], ["Noch 7 Tage bis „{t}“. Langsam wird’s ernst."], ["7 Tage bis „{t}“. Ich fang schon mal an, Kerzen zu kaufen."], ["7 Tage. „{t}“. Tick, tack."]],
   abgabe3: [["Noch 3 Tage bis „{t}“. Ein Schritt nach dem anderen."], ["3 Tage bis „{t}“. Wir müssen reden."], ["3 Tage bis „{t}“. Ich suche schon mal Blumen für dein Grab aus."], ["3 Tage. „{t}“. Panik ist jetzt angebracht."]],
   abgabe1: [["Morgen ist Abgabe: „{t}“. Du packst das!"], ["Morgen! „{t}“! Letzte Kurve."], ["Morgen ist „{t}“ fällig. Wenn nicht jetzt, reanimiert dich auch kein R24 mehr."], ["MORGEN. „{t}“. Los."]],
+  alarm: [["Morgen ist „{t}“ fällig. Tipp mich an, damit ich weiß, dass du es gesehen hast."], ["„{t}“ ist morgen fällig! Antippen = gesehen, sonst melde ich mich wieder."], ["„{t}“ ist morgen fällig. Ich klingel so lange, bis du mich antippst. Versprochen."], ["MORGEN: „{t}“. Antippen. Sofort. Sonst komme ich wieder."]],
   gehalt: [["Neuer Monat! Trag dein Gehalt in Finanzen ein."], ["Monatsanfang: Gehalt eintragen, sonst rechne ich mit null."], ["Neuer Monat. Gehalt eintragen, bevor ich deine Finanzen schätze."], ["Gehalt. Eintragen. Jetzt."]],
 };
 const line = (k: string, frech: number, t = "") => { const l = LINES[k][Math.min(Math.max(frech, 1), 4) - 1]; return l[Math.floor(Math.random() * l.length)].replace("{t}", t); };
@@ -37,11 +38,33 @@ function amTag(e: any, tag: string) {
   return false;
 }
 
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info" };
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const { data: sec } = await sb.from("app_secrets").select("key,value");
   const S = Object.fromEntries((sec || []).map((r: any) => [r.key, r.value]));
-  if (req.headers.get("x-bernd-secret") !== S.cron_secret) return new Response("forbidden", { status: 403 });
   webpush.setVapidDetails("mailto:bernd@example.com", S.vapid_public, S.vapid_private);
+  const body = await req.json().catch(() => ({}));
+
+  // Testalarm: entweder vom Server (cron_secret) oder aus der App (angemeldete Person, nur an die eigenen Geräte)
+  if (body.test) {
+    let uid: string | null = null;
+    if (req.headers.get("x-bernd-secret") === S.cron_secret) uid = body.user_id || null;
+    else {
+      const token = (req.headers.get("authorization") || "").replace(/^Bearer /i, "");
+      const { data: u } = await sb.auth.getUser(token);
+      if (!u?.user) return new Response("forbidden", { status: 403, headers: CORS });
+      uid = u.user.id;
+    }
+    let q = sb.from("push_subscriptions").select("*"); if (uid) q = q.eq("user_id", uid);
+    const { data: ts } = await q; let n = 0;
+    const qk = `test:${Date.now()}`;
+    const m = { title: "⏰ Testalarm von Bernd", body: "So sieht ein Alarm aus, wenn morgen etwas fällig ist. Tipp mich an, um ihn zu bestätigen.", url: "./#/aufgaben", alarm: true, quittung: qk, tag: qk };
+    for (const s of ts || []) { try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(m), { urgency: "high" }); n++; } catch (_) { } }
+    return new Response(JSON.stringify({ ok: true, test: true, sent: n }), { headers: { ...CORS, "content-type": "application/json" } });
+  }
+  if (req.headers.get("x-bernd-secret") !== S.cron_secret) return new Response("forbidden", { status: 403 });
 
   const now = new Date(); const L = local(now);
   const { data: subs } = await sb.from("push_subscriptions").select("*");
@@ -51,7 +74,8 @@ Deno.serve(async (req) => {
   for (const uid of users) {
     const { data: prof } = await sb.from("profiles").select("settings").eq("id", uid).single();
     const set = prof?.settings || {}; const frech = set.schonmodus ? 1 : (set.bernd_frechheit || 3);
-    const msgs: { key: string; title: string; body: string; url: string }[] = [];
+    const msgs: { key: string; title: string; body: string; url: string; alarm?: boolean; quittung?: string; tag?: string }[] = [];
+    const alarmAn = set.alarm_morgen !== false;
 
     // Urlaub / Ruhezeit / Dienst gerade? Dann nur Abgabe-Erinnerungen, keine Arbeitsphasen-Meldungen
     const { data: evs } = await sb.from("events").select("typ,start_at,ende_at,von_bernd,titel,task_id,id")
@@ -83,9 +107,33 @@ Deno.serve(async (req) => {
       for (const t of tasks || []) {
         const d = daysBetween(L.date, local(new Date(t.abgabe)).date);
         const tage = t.erinnerungen_tage || set.erinnerungen_tage || [7, 3, 1];
+        if (d === 1 && alarmAn) continue; // übernimmt der Alarm
         if (tage.includes(d) && [7, 3, 1].includes(d)) msgs.push({ key: `abgabe${d}:${t.id}`, title: d === 1 ? "Morgen ist Abgabe!" : `Abgabe in ${d} Tagen`, body: line(`abgabe${d}`, frech, t.titel), url: "./#/aufgaben" });
       }
       if (L.day === 1) msgs.push({ key: `gehalt:${L.date}`, title: "Bernd", body: line("gehalt", frech), url: "./#/buchung" });
+    }
+
+    // ALARM: Aufgabe, Abgabe oder To-do ist morgen fällig. Erst zur Alarm-Uhrzeit, dann alle 2 Stunden bis 22 Uhr,
+    // bis der Alarm angetippt (quittiert) oder die Sache erledigt ist.
+    const au = +(String(set.alarm_uhr || "10:00").split(":")[0]);
+    const slot = L.hour === au || (set.alarm_nachhaken !== false && L.hour > au && L.hour <= 22 && (L.hour - au) % 2 === 0);
+    if (alarmAn && slot) {
+      const morgen = local(new Date(now.getTime() + 864e5)).date;
+      const items: { id: string; titel: string; art: string; url: string }[] = [];
+      const { data: ta } = await sb.from("tasks").select("id,titel,abgabe").eq("user_id", uid).eq("status", "offen").not("abgabe", "is", null)
+        .gte("abgabe", new Date(now.getTime() - 864e5).toISOString()).lte("abgabe", new Date(now.getTime() + 3 * 864e5).toISOString());
+      for (const t of ta || []) if (local(new Date(t.abgabe)).date === morgen) items.push({ id: t.id, titel: t.titel, art: "Abgabe", url: "./#/aufgaben" });
+      const { data: td } = await sb.from("todos").select("id,titel").eq("user_id", uid).eq("erledigt", false).eq("faellig", morgen);
+      for (const t of td || []) items.push({ id: t.id, titel: t.titel, art: "To-do", url: "./#/todos" });
+      const { data: ab } = await sb.from("events").select("id,titel,start_at,wiederholung,task_id").eq("user_id", uid).eq("typ", "abgabe").is("task_id", null)
+        .or(`wiederholung.not.is.null,and(start_at.gte.${new Date(now.getTime() - 2 * 864e5).toISOString()},start_at.lte.${new Date(now.getTime() + 3 * 864e5).toISOString()})`);
+      for (const e of ab || []) if (amTag(e, morgen)) items.push({ id: e.id, titel: e.titel || "Abgabe", art: "Abgabe", url: "./#/kalender/" + morgen });
+      const { data: qs } = await sb.from("alarm_quittungen").select("key").eq("user_id", uid).like("key", `alarm:%:${morgen}`);
+      const ok = new Set((qs || []).map((x: any) => x.key));
+      for (const it of items.slice(0, 6)) {
+        const qk = `alarm:${it.id}:${morgen}`; if (ok.has(qk)) continue;
+        msgs.push({ key: `${qk}:${L.hour}`, title: `⏰ Morgen fällig: ${it.art}`, body: line("alarm", frech, it.titel), url: it.url, alarm: true, quittung: qk, tag: qk });
+      }
     }
 
     // Abend vor einem Dienst (20 Uhr): Packliste
@@ -130,7 +178,7 @@ Deno.serve(async (req) => {
       const { error: dup } = await sb.from("notification_log").insert({ user_id: uid, key: m.key });
       if (dup) continue; // schon gesendet
       for (const s of (subs || []).filter((x: any) => x.user_id === uid)) {
-        try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(m)); sent++; }
+        try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(m), m.alarm ? { urgency: "high" } : {}); sent++; }
         catch (e: any) { if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().eq("id", s.id); }
       }
     }

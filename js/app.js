@@ -1,11 +1,11 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=20';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=20';
-import { berndSVG } from './bernd.js?v=20';
-import { makeMehr } from './mehr.js?v=20';
-import { makeMehr2 } from './mehr2.js?v=20';
-import { planeWoche } from './planer.js?v=20';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=21';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=21';
+import { berndSVG } from './bernd.js?v=21';
+import { makeMehr } from './mehr.js?v=21';
+import { makeMehr2 } from './mehr2.js?v=21';
+import { planeWoche } from './planer.js?v=21';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -54,6 +54,12 @@ async function pushAktivieren() {
   if (r.error) return toast('Fehler: ' + r.error.message);
   toast('Bernd darf dir jetzt schreiben. 🐧');
   try { reg.showNotification('Bernd', { body: 'Test: Benachrichtigungen funktionieren!', icon: 'icons/icon-192.png' }); } catch (e) { }
+}
+
+async function testAlarm() {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(SUPABASE_URL + '/functions/v1/bernd-push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session?.access_token, apikey: SUPABASE_KEY }, body: JSON.stringify({ test: true }) }).then(x => x.json()).catch(() => null);
+  toast(!r ? 'Testalarm fehlgeschlagen.' : r.sent ? `Testalarm an ${r.sent} Gerät(e) geschickt.` : 'Kein Gerät registriert – erst „Aktivieren“ tippen.');
 }
 
 let toastTimer;
@@ -178,6 +184,9 @@ function useStore(user) {
         start_at: new Date(von + 'T00:00').toISOString(), ende_at: addDays(new Date(bis + 'T00:00'), 1).toISOString() }));
       const r = await sb.from('events').insert(rows).select(); events = [...events, ...(r.data || [])];
     }
+    // Alarm angetippt? Dann quittieren, damit Bernd nicht weiter nachhakt
+    const ok = new URLSearchParams(location.search).get('ok');
+    if (ok) { if (ok.startsWith('alarm:')) await sb.from('alarm_quittungen').upsert({ key: ok }, { onConflict: 'user_id,key' }); history.replaceState(null, '', location.pathname + location.hash); toast('Alarm bestätigt. Bernd gibt Ruhe. 🐧'); }
     const fresh = { loading: false, profile, modules, teil, tasks: t.data, todos: td.data, events, shifts, sessions: ws.data };
     setSt(fresh);
     if (localStorage.getItem('bernd_plan') !== isoDate(new Date())) replan(fresh, setSt, true);
@@ -811,6 +820,13 @@ function Einstellungen({ st, api }) {
       <label class="field"><span class="col" style="gap:0">Erinnerung am Vorabend<span class="tiny">an alle Termine von morgen</span></span><input type="checkbox" checked=${s.vorabend !== false} onChange=${e => set({ vorabend: e.target.checked })} /></label>
       ${s.vorabend !== false && html`<label class="field">Uhrzeit Vorabend-Erinnerung<select value=${s.vorabend_uhr || '20:00'} onChange=${e => set({ vorabend_uhr: e.target.value })}>${['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'].map(x => html`<option>${x}</option>`)}</select></label>`}
       <label class="field"><span class="col" style="gap:0">Benachrichtigungen<span class="tiny">auf jedem Gerät einmal aktivieren</span></span><button class="btn small" onClick=${pushAktivieren}>Aktivieren</button></label></div>
+    <span class="tiny b">ALARM BEI FÄLLIGKEIT</span>
+    <div class="card col">
+      <label class="field"><span class="col" style="gap:0">Alarm am Vortag<span class="tiny">wenn eine Abgabe, Aufgabe oder ein To-do morgen fällig ist</span></span><input type="checkbox" checked=${s.alarm_morgen !== false} onChange=${e => set({ alarm_morgen: e.target.checked })} /></label>
+      ${s.alarm_morgen !== false && html`<label class="field">Erster Alarm um<select value=${s.alarm_uhr || '10:00'} onChange=${e => set({ alarm_uhr: e.target.value })}>${['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '16:00', '18:00', '20:00'].map(x => html`<option>${x}</option>`)}</select></label>
+      <label class="field"><span class="col" style="gap:0">Nachhaken<span class="tiny">alle 2 Std. bis 22 Uhr, bis du den Alarm antippst oder es erledigt ist</span></span><input type="checkbox" checked=${s.alarm_nachhaken !== false} onChange=${e => set({ alarm_nachhaken: e.target.checked })} /></label>`}
+      <span class="tiny">iPhone: Einstellungen → Mitteilungen → Bernd → Bannerstil <b>Dauerhaft</b>, dann bleibt der Alarm stehen, bis du ihn wegwischst.</span>
+      <button class="btn small" onClick=${testAlarm}>Testalarm senden</button></div>
     <span class="tiny b">DIENSTE & KALENDER</span>
     <div class="card" style="padding:2px 14px">
       <label class="field">Ruhezeit nach Nacht/24h bis<input type="time" value=${s.ruhezeit_bis || '13:00'} onChange=${e => set({ ruhezeit_bis: e.target.value })} /></label>
