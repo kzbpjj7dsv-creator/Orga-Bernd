@@ -107,7 +107,6 @@ Deno.serve(async (req) => {
       for (const t of tasks || []) {
         const d = daysBetween(L.date, local(new Date(t.abgabe)).date);
         const tage = t.erinnerungen_tage || set.erinnerungen_tage || [7, 3, 1];
-        if (d === 1 && alarmAn) continue; // übernimmt der Alarm
         if (tage.includes(d) && [7, 3, 1].includes(d)) msgs.push({ key: `abgabe${d}:${t.id}`, title: d === 1 ? "Morgen ist Abgabe!" : `Abgabe in ${d} Tagen`, body: line(`abgabe${d}`, frech, t.titel), url: "./#/aufgaben" });
       }
       if (L.day === 1) msgs.push({ key: `gehalt:${L.date}`, title: "Bernd", body: line("gehalt", frech), url: "./#/buchung" });
