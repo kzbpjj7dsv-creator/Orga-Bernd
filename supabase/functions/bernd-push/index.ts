@@ -47,6 +47,24 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails("mailto:bernd@example.com", S.vapid_public, S.vapid_private);
   const body = await req.json().catch(() => ({}));
 
+  // Arbeitsphase-Timer: fällige Phasenwechsel verschicken (Aufruf jede Minute per pg_cron, nur wenn etwas fällig ist)
+  if (body.timer) {
+    if (req.headers.get("x-bernd-secret") !== S.cron_secret) return new Response("forbidden", { status: 403 });
+    const { data: due } = await sb.from("timer_pushes").delete().lte("due_at", new Date(Date.now() + 20e3).toISOString()).select("*");
+    const frisch = (due || []).filter((d: any) => Date.now() - Date.parse(d.due_at) < 10 * 6e4); // Altes nicht nachträglich schicken
+    let n = 0;
+    for (const uid of [...new Set(frisch.map((d: any) => d.user_id))]) {
+      const letzte = frisch.filter((d: any) => d.user_id === uid).sort((a: any, b: any) => Date.parse(b.due_at) - Date.parse(a.due_at))[0];
+      const { data: ss } = await sb.from("push_subscriptions").select("*").eq("user_id", uid);
+      const m = { title: letzte.title, body: letzte.body, url: "./#/timer", tag: "bernd-timer", timer: true };
+      for (const s of ss || []) {
+        try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(m), { urgency: "high", TTL: 300 }); n++; }
+        catch (e: any) { if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().eq("id", s.id); }
+      }
+    }
+    return new Response(JSON.stringify({ ok: true, timer: true, sent: n }), { headers: { "content-type": "application/json" } });
+  }
+
   // Testalarm: entweder vom Server (cron_secret) oder aus der App (angemeldete Person, nur an die eigenen Geräte)
   if (body.test) {
     let uid: string | null = null;

@@ -29,6 +29,7 @@ Läuft im Browser auf iPhone und Windows-Laptop; die Daten liegen in Supabase (R
 1. `supabase/schema.sql` einmal im Supabase SQL Editor ausführen.
 2. Supabase → Authentication → URL Configuration → **Site URL**: `https://kzbpjj7dsv-creator.github.io/Orga-Bernd/`
 3. GitHub → Repository → Settings → Pages → Source: **Deploy from a branch**, Branch `main`, Ordner `/ (root)`.
-4. Auf dem iPhone die Adresse in **Safari** öffnen → Teilen → **Zum Home-Bildschirm**.
+4. Für den Timer im Hintergrund: `supabase/timer.sql` einmal ausführen (Tabelle `timer_pushes` + Minuten-Takt).
+5. Auf dem iPhone die Adresse in **Safari** öffnen → Teilen → **Zum Home-Bildschirm**.
 
 `config.js` enthält nur die Projekt-URL und den *publishable key* (öffentlich gedacht). Niemals den secret/service_role key eintragen.

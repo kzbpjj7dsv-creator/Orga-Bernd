@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar halten. Eigene Dateien: erst Netz (immer aktuell), sonst Cache.
 // Daten aus Supabase werden nie gecacht.
-const CACHE = 'bernd-v21';
+const CACHE = 'bernd-v22';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/data.js', './js/bernd.js', './js/mehr.js', './js/mehr2.js', './js/planer.js', './js/toc-sh.js', './config.js',
   './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './vendor/ui.js', './vendor/supabase.js'];
 
@@ -26,6 +26,7 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) { d = { title: 'Bernd', body: e.data?.text() || '' }; }
   // Alarme bleiben stehen, bis man sie antippt (requireInteraction; auf dem iPhone über den Bannerstil „Dauerhaft“)
   const opt = { body: d.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || './#/home', quittung: d.quittung || null } };
+  if (d.timer) Object.assign(opt, { tag: d.tag || 'bernd-timer', renotify: true, silent: false, vibrate: [200, 100, 200] }); // ersetzt die Timer-Mitteilung
   if (d.alarm) Object.assign(opt, { requireInteraction: true, tag: d.tag || d.quittung, renotify: true, silent: false, vibrate: [400, 150, 400, 150, 400] });
   e.waitUntil(self.registration.showNotification(d.title || 'Bernd', opt));
 });

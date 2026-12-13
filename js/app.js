@@ -1,11 +1,11 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=21';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=21';
-import { berndSVG } from './bernd.js?v=21';
-import { makeMehr } from './mehr.js?v=21';
-import { makeMehr2 } from './mehr2.js?v=21';
-import { planeWoche } from './planer.js?v=21';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=22';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=22';
+import { berndSVG } from './bernd.js?v=22';
+import { makeMehr } from './mehr.js?v=22';
+import { makeMehr2 } from './mehr2.js?v=22';
+import { planeWoche } from './planer.js?v=22';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -696,42 +696,100 @@ function Todos({ st, api }) {
 }
 
 // ---------------- Arbeitsphase-Timer ----------------
+// Die Zeit wird nie "gezählt", sondern immer aus Startzeitpunkt + Phasenlängen berechnet.
+// So stimmt sie auch, wenn das iPhone gesperrt war oder die App geschlossen wurde.
+// Phasenwechsel werden zusätzlich beim Server eingetragen und kommen als Push auf den Sperrbildschirm.
 const TKEY = 'bernd_timer';
+const uhr = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const phasenName = i => i % 2 === 0 ? 'Arbeitsphase' : 'Pause';
+async function timerNotiz(title, body, laut = false) {
+  try {
+    if (!hasNotif() || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'bernd-timer', renotify: laut, silent: !laut, data: { url: './#/timer' } });
+  } catch (e) { }
+}
+async function timerNotizWeg() {
+  try { const reg = await navigator.serviceWorker.ready; (await reg.getNotifications({ tag: 'bernd-timer' })).forEach(n => n.close()); } catch (e) { }
+}
+// Kommende Phasenwechsel (ca. 8 Stunden) beim Server eintragen; bei Pause/Ende alles löschen.
+async function timerPlanen(t) {
+  try {
+    await sb.from('timer_pushes').delete().not('id', 'is', null);
+    if (!t || t.pausedAt) return;
+    const rows = []; let idx = t.idx, ende = t.phaseStart;
+    for (let k = 0; k < 16 && ende - t.phaseStart < 8 * 36e5; k++) {
+      ende += t.phases[idx] * 6e4; const wasWork = idx % 2 === 0; idx = (idx + 1) % t.phases.length;
+      const bis = uhr(ende + t.phases[idx] * 6e4);
+      rows.push(wasWork
+        ? { due_at: new Date(ende).toISOString(), title: '☕ Pause! – Bernd', body: `${t.phases[idx]} Min. Pause, bis ${bis} Uhr. Aufstehen, Wasser trinken.` }
+        : { due_at: new Date(ende).toISOString(), title: '💪 Weiter geht’s – Bernd', body: `Arbeitsphase: ${t.phases[idx]} Min., bis ${bis} Uhr.` });
+    }
+    if (rows.length) await sb.from('timer_pushes').insert(rows);
+  } catch (e) { }
+}
+// Mitteilung, die auf dem Sperrbildschirm zeigt, was gerade läuft und bis wann
+function timerStatus(t) {
+  if (!t) return timerNotizWeg();
+  const len = t.phases[t.idx] * 6e4;
+  if (t.pausedAt) return timerNotiz('⏸ Pausiert – Bernd', `${phasenName(t.idx)} angehalten, noch ${Math.ceil((len - (t.pausedAt - t.phaseStart)) / 6e4)} Min. übrig. Zum Fortsetzen antippen.`);
+  return timerNotiz(`${t.idx % 2 === 0 ? '📚' : '☕'} ${phasenName(t.idx)} läuft – Bernd`, `Bis ${uhr(t.phaseStart + len)} Uhr (${t.phases[t.idx]} Min.) · Phase ${t.idx + 1} von ${t.phases.length}`);
+}
 function Timer({ st, api, taskId }) {
   const rhythm = st.profile?.settings?.rhythmus || [45, 5, 45, 20, 45, 5];
   const [t, setT] = useState(() => JSON.parse(localStorage.getItem(TKEY) || 'null'));
   const [pick, setPick] = useState(taskId || '');
-  const [, tick] = useState(0);
-  useEffect(() => { const i = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(i); }, []);
-  const save = v => { setT(v); v ? localStorage.setItem(TKEY, JSON.stringify(v)) : localStorage.removeItem(TKEY); };
+  const [pushOk, setPushOk] = useState(true);
+  const [tk, tick] = useState(0);
+  useEffect(() => {
+    const i = setInterval(() => tick(x => x + 1), 1000);
+    const vis = () => tick(x => x + 1); // beim Zurückkehren in die App sofort nachrechnen
+    document.addEventListener('visibilitychange', vis);
+    (async () => { try { const reg = await navigator.serviceWorker.ready; setPushOk(!!(await reg.pushManager.getSubscription())); } catch (e) { setPushOk(false); } })();
+    return () => { clearInterval(i); document.removeEventListener('visibilitychange', vis); };
+  }, []);
+  const save = (v, plan = true) => {
+    setT(v); v ? localStorage.setItem(TKEY, JSON.stringify(v)) : localStorage.removeItem(TKEY);
+    if (plan) { timerPlanen(v); timerStatus(v); }
+  };
   const offen = st.tasks.filter(x => x.status === 'offen');
   const start = async () => {
     const task = st.tasks.find(x => x.id === pick);
+    if (hasNotif() && Notification.permission === 'default') await Notification.requestPermission();
     const r = await api.upsert('work_sessions', { task_id: task?.id || null, module_id: task?.module_id || null, start_at: new Date().toISOString() }, 'sessions');
-    if (hasNotif() && Notification.permission === 'default') Notification.requestPermission();
     save({ sid: r?.id, taskId: task?.id || null, phases: [...rhythm], idx: 0, phaseStart: Date.now(), pausedAt: null, workMin: 0 });
   };
   const finish = async (abgebrochen = false) => {
     if (!t) return; let work = t.workMin;
     if (t.idx % 2 === 0) work += Math.floor(((t.pausedAt || Date.now()) - t.phaseStart) / 6e4);
+    save(null);
     if (t.sid) await api.upsert('work_sessions', { id: t.sid, ende_at: new Date().toISOString(), arbeit_min: work, abgebrochen }, 'sessions');
-    save(null); toast(`${work} Minuten gearbeitet. Bernd ist ${work >= 45 ? 'stolz' : 'zufrieden'}.`);
+    toast(`${work} Minuten gearbeitet. Bernd ist ${work >= 45 ? 'stolz' : 'zufrieden'}.`);
   };
-  if (t && !t.pausedAt) {
-    const len = t.phases[t.idx] * 6e4; const el = Date.now() - t.phaseStart;
-    if (el >= len) {
-      const wasWork = t.idx % 2 === 0; const next = { ...t, workMin: t.workMin + (wasWork ? t.phases[t.idx] : 0), idx: (t.idx + 1) % t.phases.length, phaseStart: t.phaseStart + len };
-      const msg = wasWork ? `Pause! ${t.phases[next.idx]} Minuten.` : 'Weiter geht’s: Arbeitsphase.';
-      try { navigator.vibrate?.([200, 100, 200]); if (hasNotif() && Notification.permission === 'granted') new Notification('Bernd', { body: msg, icon: 'icons/icon-192.png' }); } catch (e) { }
-      toast(msg); setTimeout(() => save(next), 0);
+  // Phasenwechsel nachholen – auch mehrere auf einmal, falls die App länger im Hintergrund war
+  useEffect(() => {
+    if (!t || t.pausedAt) return;
+    let n = t, wechsel = 0;
+    while (Date.now() - n.phaseStart >= n.phases[n.idx] * 6e4 && wechsel < 50) {
+      const len = n.phases[n.idx] * 6e4; const wasWork = n.idx % 2 === 0;
+      n = { ...n, workMin: n.workMin + (wasWork ? n.phases[n.idx] : 0), idx: (n.idx + 1) % n.phases.length, phaseStart: n.phaseStart + len }; wechsel++;
     }
-  }
+    if (!wechsel) return;
+    const msg = n.idx % 2 === 1 ? `Pause! ${n.phases[n.idx]} Minuten.` : 'Weiter geht’s: Arbeitsphase.';
+    const live = Date.now() - n.phaseStart < 5000; // Wechsel passiert gerade jetzt (App ist offen)
+    if (live) { try { navigator.vibrate?.([200, 100, 200]); } catch (e) { } }
+    toast(msg); save(n, false);
+    timerPlanen(n); // Server-Plan neu aufsetzen
+    if (live) timerNotiz(n.idx % 2 === 1 ? '☕ Pause! – Bernd' : '💪 Weiter geht’s – Bernd', `${phasenName(n.idx)}: ${n.phases[n.idx]} Min., bis ${uhr(n.phaseStart + n.phases[n.idx] * 6e4)} Uhr.`, true);
+    else timerStatus(n);
+  }, [tk, t]);
   if (!t) return html`<div class="hero"><${Back} label="Zurück" /><h1>Arbeitsphase</h1><span class="sub">Rhythmus: ${rhythm.join(' · ')} Min.</span></div>
     <div class="content"><div class="row" style="justify-content:center"><${Bernd} mood="zufrieden" size=${140} outfit=${st.profile?.bernd_outfit} /></div>
       <label class="card col"><span class="b small">Woran arbeitest du?</span><select class="input" value=${pick} onChange=${e => setPick(e.target.value)}><option value="">Ohne bestimmte Aufgabe</option>
         ${offen.map(x => html`<option value=${x.id}>${x.titel} · ${st.modules.find(m => m.id === x.module_id)?.code || ''}</option>`)}</select></label>
       <button class="btn" onClick=${start}><${Icon} n="play" fill="currentColor" color="none" />Los geht’s</button>
-      <div class="card small">Tipp: Stell dein iPhone auf „Nicht stören“, solange die Arbeitsphase läuft. Automatisch geht das erst mit der echten iPhone-App.</div></div>`;
+      ${!pushOk && html`<a class="card small" href="#/einstellungen" style="color:var(--text)"><b>Push ist auf diesem Gerät noch aus.</b> Dann läuft die Zeit zwar weiter, aber Bernd kann dich bei gesperrtem Bildschirm nicht an Pausen erinnern. → Einstellungen → Benachrichtigungen aktivieren</a>`}
+      <div class="card small">Die Arbeitsphase läuft weiter, auch wenn du die App schließt oder das iPhone sperrst. Auf dem Sperrbildschirm siehst du, bis wann die Phase geht, und bei jedem Wechsel meldet sich Bernd.</div></div>`;
   const len = t.phases[t.idx] * 6e4; const el = (t.pausedAt || Date.now()) - t.phaseStart; const rest = Math.max(0, len - el);
   const isWork = t.idx % 2 === 0; const C = 2 * Math.PI * 96; const task = st.tasks.find(x => x.id === t.taskId);
   const workDone = t.workMin + (isWork ? Math.floor(el / 6e4) : 0);
@@ -751,6 +809,8 @@ function Timer({ st, api, taskId }) {
       <button class="ctrl" aria-label=${t.pausedAt ? 'Weiter' : 'Pausieren'} onClick=${pause}><${Icon} n=${t.pausedAt ? 'play' : 'pause'} /></button>
       <button class="ctrl" aria-label="5 Minuten länger" onClick=${() => adj(5)}><${Icon} n="plus" /></button></div>
     <div class="card row" style="width:100%"><${Bernd} mood="zufrieden" size=${56} outfit=${st.profile?.bernd_outfit} /><span class="small b" style="color:var(--text)">${isWork ? 'Läuft. Ich sag nichts, sonst bring ich dich raus.' : 'Pause. Wasser trinken, aufstehen, nicht aufs Handy starren. Okay, ein bisschen.'}</span></div>
+    <button class="btn" onClick=${pause}><${Icon} n=${t.pausedAt ? 'play' : 'pause'} fill=${t.pausedAt ? 'currentColor' : 'none'} color=${t.pausedAt ? 'none' : 'currentColor'} />${t.pausedAt ? 'Fortsetzen' : 'Pausieren'}</button>
+    <span class="tiny" style="text-align:center">${t.pausedAt ? `Angehalten seit ${uhr(t.pausedAt)} Uhr – die Zeit steht, bis du fortsetzt.` : `${phasenName(t.idx)} bis ${uhr(t.phaseStart + len)} Uhr · läuft auch bei gesperrtem iPhone weiter`}</span>
     <button class="btn ghost" onClick=${() => finish(false)}><${Icon} n="stop" />Arbeitsphase beenden</button>
   </div>`;
 }
