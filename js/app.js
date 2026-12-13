@@ -1,11 +1,12 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=22';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=22';
-import { berndSVG } from './bernd.js?v=22';
-import { makeMehr } from './mehr.js?v=22';
-import { makeMehr2 } from './mehr2.js?v=22';
-import { planeWoche } from './planer.js?v=22';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=23';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=23';
+import { berndSVG } from './bernd.js?v=23';
+import { makeMehr } from './mehr.js?v=23';
+import { makeMehr2 } from './mehr2.js?v=23';
+import { planeWoche } from './planer.js?v=23';
+import { makeKontakte } from './kontakte.js?v=23';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -127,6 +128,7 @@ const IC = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.5 3.3-5.5 6.5-5.5s5.8 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5c1.6.8 2.7 2.8 3 5.5"/>',
   cross: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7v10M7 12h10"/>',
   cards: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', play: '<path d="M7 4l13 8-13 8z"/>',
   pause: '<path d="M9 5v14M15 5v14"/>', minus: '<path d="M5 12h14"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
@@ -135,9 +137,10 @@ const Icon = ({ n, size = 20, color = 'currentColor', fill = 'none' }) =>
   html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill=${fill} stroke=${color} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: IC[n] }}></svg>`;
 const Bernd = ({ mood, size = 96, outfit }) => html`<span style="display:flex" dangerouslySetInnerHTML=${{ __html: berndSVG(mood, size, outfit) }}></span>`;
 const Back = ({ to, label }) => html`<button class=${"back" + (to === "#/mehr" ? " to-mehr" : "")} onClick=${() => to ? go(to) : history.back()}><${Icon} n="back" size=${18} />${label}</button>`;
-const CTX = { html, useState, useEffect, useMemo, sb, Icon, Bernd, Back, toast, go, fmtDate, isoDate, addDays, dayStart, daysUntil, pad };
+const CTX = { html, useState, useEffect, useMemo, useRef, sb, Icon, Bernd, Back, toast, go, fmtDate, isoDate, addDays, dayStart, daysUntil, pad };
 const M = makeMehr(CTX);
 const M2 = makeMehr2(CTX, M);
+const K = makeKontakte(CTX, M);
 
 // Bernd plant: zukünftige Bernd-Arbeitsphasen löschen und neu verteilen
 async function replan(st, setSt, quiet) {
@@ -269,7 +272,7 @@ function Login() {
 }
 
 // ---------------- Navigation ----------------
-const MEHR_LINKS = [['rueckblick', 'Wochenrückblick', 'chart', [], 'Bernds Bilanz der Woche'], ['einkauf', 'Einkaufsliste', 'cart', [], 'Lidl, Aldi, Rewe, Drogerie'],
+const MEHR_LINKS = [['kontakte', 'Kontakte & Karte', 'pin', ['adressbuch', 'kontakt'], 'Adressbuch mit Deutschlandkarte'], ['rueckblick', 'Wochenrückblick', 'chart', [], 'Bernds Bilanz der Woche'], ['einkauf', 'Einkaufsliste', 'cart', [], 'Lidl, Aldi, Rewe, Drogerie'],
   ['packliste', 'Dienst-Packliste', 'bag', [], 'Pro Diensttyp'], ['karteikarten', 'Karteikarten', 'cards', [], 'Lernen in Pausen'],
   ['praxisanleiter', 'Praxisanleiter', 'users', [], 'Azubis & Fortbildung'], ['ehkurse', 'Erste-Hilfe-Kurse', 'cross', ['ehkurs'], 'Kurse & Honorare'],
   ['zertifikate', 'Zertifikate', 'award', [], 'Mit Ablauf-Erinnerung'], ['brainstorming', 'Brainstorming', 'bulb', ['idee']], ['finanzen', 'Finanzen', 'euro', ['buchung']], ['stipendium', 'Stipendium', 'wallet', []], ['steuern', 'Steuern', 'doc', []],
@@ -922,6 +925,7 @@ function Main({ user }) {
     brainstorming: () => html`<${M.Brainstorming} ...${P} />`, idee: () => html`<${M.Idee} ...${P} id=${a1} />`,
     einkauf: () => html`<${M2.Einkauf} />`, packliste: () => html`<${M2.Packliste} ...${P} />`, zertifikate: () => html`<${M2.Zertifikate} />`, praxisanleiter: () => html`<${M2.Praxisanleiter} ...${P} />`,
     ehkurse: () => html`<${M2.EHKurse} ...${P} />`, ehkurs: () => html`<${M2.EHKurs} ...${P} id=${a1} />`, karteikarten: () => html`<${M2.Karteikarten} ...${P} />`, rueckblick: () => html`<${M2.Rueckblick} ...${P} />`,
+    kontakte: () => html`<${K.KontakteKarte} ...${P} id=${a1} />`, adressbuch: () => html`<${K.Adressbuch} ...${P} />`, kontakt: () => html`<${K.Kontakt} ...${P} id=${a1} />`,
     geschenke: () => html`<${M.Geschenke} ...${P} />`, geschenk: () => html`<${M.Geschenk} ...${P} id=${a1} />`,
   }[route] || (() => html`<${Home} ...${P} />`);
   return html`<div class="app">${view()}</div><${Tabs} route=${route} />`;

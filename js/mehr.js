@@ -1,5 +1,5 @@
 // Etappe 2: Finanzen, Stipendium, Steuern, Nachschlagen, Urlaub, Dozierende, Bernd & Outfits, Brainstorming
-import { TOC_SH } from './toc-sh.js?v=22';
+import { TOC_SH } from './toc-sh.js?v=23';
 
 export function makeMehr(C) {
   const { html, useState, useEffect, useMemo, sb, Icon, Bernd, Back, toast, go, fmtDate, isoDate, addDays, dayStart, daysUntil, pad } = C;
@@ -543,6 +543,8 @@ Frage: ...`;
   function Geschenk({ st, id }) {
     const [g, save, del] = useTable('gifts', 'created_at'); const [f, setF] = useState({ idee: '', budget: '', link: '' });
     const e = st.events.find(x => x.id === id);
+    const [kontakt, setKontakt] = useState(null);
+    useEffect(() => { sb.from('contacts').select('id').eq('event_id', id).maybeSingle().then(r => setKontakt(r.data)); }, [id]);
     if (!g) return html`<${Hero} title="Geschenk" back="#/geschenke" backLabel="Geschenkideen" /><${Loading} />`;
     if (!e) return html`<div class="content"><${Back} to="#/geschenke" label="Geschenkideen" /><div class="card">Geburtstag nicht gefunden.</div></div>`;
     const n = nextBirthday(e); const d = daysUntil(n); const ideen = g.filter(x => x.event_id === id); const person = personOf(e);
@@ -555,6 +557,7 @@ Frage: ...`;
     return html`<${Hero} title=${'🎁 ' + person} back="#/geschenke" backLabel="Geschenkideen" sub=${`${fmtDate(n)} · ${d === 0 ? 'heute!' : 'noch ' + d + ' Tag' + (d === 1 ? '' : 'e')}`}>
       ${d <= 14 && nichts && html`<div class="row" style="align-items:flex-end"><${Bernd} mood=${d <= 3 ? 'wuetend' : 'zufrieden'} size=${64} /><div class="bubble">${d <= 3 ? 'Noch kein Geschenk und nur noch ' + d + ' Tage? Mutig.' : 'In ' + d + ' Tagen ist es so weit. Zeit, was zu besorgen!'}</div></div>`}</${Hero}>
     <div class="content">
+      ${kontakt && html`<a class="chip" style="align-self:flex-start" href=${'#/kontakt/' + kontakt.id}>👤 Im Adressbuch öffnen</a>`}
       ${ideen.map(x => html`<div class="card col"><div class="between"><span class="b" style="color:var(--text)">${x.idee}</span><button class="back" aria-label="Löschen" onClick=${() => del(x.id)}>✕</button></div>
         <div class="chips"><button class=${'chip' + (x.status !== 'idee' ? ' ok' : '')} style="border:0;cursor:pointer" onClick=${() => weiter(x)}>${GST.find(s => s[0] === x.status)?.[1]} ›</button>${x.budget && html`<span class="chip">bis ${eur(x.budget)}</span>`}${x.link && html`<a class="chip" href=${x.link} target="_blank" rel="noopener">Link öffnen</a>`}
           <button class="chip" style="border:0;cursor:pointer" onClick=${() => buchen(x)}>als Ausgabe buchen</button></div></div>`)}
