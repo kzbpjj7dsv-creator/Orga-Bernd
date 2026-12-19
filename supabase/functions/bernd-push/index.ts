@@ -102,15 +102,17 @@ Deno.serve(async (req) => {
     const still = aktiv.some((e: any) => ["urlaub", "ruhezeit", "dienst"].includes(e.typ));
 
     if (!still) {
+      const { data: ses } = await sb.from("work_sessions").select("start_at,ende_at").eq("user_id", uid).gte("start_at", new Date(now.getTime() - 864e5).toISOString());
+      // Läuft gerade ein Timer (Sitzung ohne Ende, höchstens 8 Stunden alt)? Dann keine Start-Erinnerung – sie arbeitet ja schon.
+      const laeuft = (ses || []).some((s: any) => !s.ende_at && now.getTime() - Date.parse(s.start_at) < 8 * 36e5);
       // Start einer Arbeitsphase in 5–20 Minuten (nur erste Phase eines Blocks)
       const ap = (evs || []).filter((e: any) => e.typ === "arbeitsphase").sort((a: any, b: any) => Date.parse(a.start_at) - Date.parse(b.start_at));
-      for (const e of ap) {
+      if (!laeuft) for (const e of ap) {
         const dt = (Date.parse(e.start_at) - now.getTime()) / 6e4;
         const vorher = ap.find((x: any) => Math.abs(Date.parse(x.ende_at) - Date.parse(e.start_at)) <= 25 * 6e4 && x.id !== e.id);
         if (dt > 5 && dt <= 20 && !vorher) msgs.push({ key: `start:${e.id}`, title: "Bernd", body: line("start", frech), url: "./#/timer" + (e.task_id ? "/" + e.task_id : "") });
       }
       // Verpasste Arbeitsphase (in den letzten 15–30 Minuten geendet, keine Sitzung)
-      const { data: ses } = await sb.from("work_sessions").select("start_at,ende_at").eq("user_id", uid).gte("start_at", new Date(now.getTime() - 864e5).toISOString());
       for (const e of ap) {
         const seit = (now.getTime() - Date.parse(e.ende_at)) / 6e4;
         if (seit < 0 || seit > 30) continue;
