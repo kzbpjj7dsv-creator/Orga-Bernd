@@ -1,12 +1,12 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=24';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=24';
-import { berndSVG } from './bernd.js?v=24';
-import { makeMehr } from './mehr.js?v=24';
-import { makeMehr2 } from './mehr2.js?v=24';
-import { planeWoche } from './planer.js?v=24';
-import { makeKontakte } from './kontakte.js?v=24';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=25';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=25';
+import { berndSVG } from './bernd.js?v=25';
+import { makeMehr } from './mehr.js?v=25';
+import { makeMehr2 } from './mehr2.js?v=25';
+import { planeWoche } from './planer.js?v=25';
+import { makeKontakte } from './kontakte.js?v=25';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -308,7 +308,7 @@ function Home({ st }) {
     <div class="row" style="align-items:flex-end"><${Bernd} mood=${mood} size=${96} outfit=${st.profile?.bernd_outfit} /><div class="bubble">${berndLine(mood, set.bernd_frechheit)}</div></div>
   </div>
   <div class="content"><div class="split"><div class="col">
-    <a class="btn" href=${'#/timer/start' + (heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now)?.task_id ? '/' + heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now).task_id : '')}><${Icon} n="play" fill="currentColor" color="none" />Arbeitsphase starten</a>
+    ${laufenderTimer() ? html`<a class="btn" href="#/timer"><${Icon} n="play" fill="currentColor" color="none" />Zur laufenden Arbeitsphase</a>` : html`<a class="btn" href=${'#/timer/start' + (heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now)?.task_id ? '/' + heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now).task_id : '')}><${Icon} n="play" fill="currentColor" color="none" />Arbeitsphase starten</a>`}
     <div class="row"><div class="stat"><span class="small b">Heute gearbeitet</span><b>${Math.floor(minHeute / 60)}:${pad(minHeute % 60)} Std.</b></div>
       <div class="stat"><span class="small b">Studium</span><b>${cpDone} / 180 CP</b></div></div>
     <div class="between"><span class="h2">Heute</span><a class="small b" href="#/kalender">Kalender</a></div>
@@ -705,6 +705,18 @@ function Todos({ st, api }) {
 const TKEY = 'bernd_timer';
 const uhr = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const phasenName = i => i % 2 === 0 ? 'Arbeitsphase' : 'Pause';
+// Läuft gerade eine Arbeitsphase, die noch "frisch" ist? (Rhythmus noch nicht komplett durch, nicht stundenlang pausiert)
+// Nur ein alter, vergessener Timer wird beim Direktstart ersetzt – ein laufender bleibt erhalten.
+function laufenderTimer() {
+  try {
+    const t = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (!t?.phases) return null;
+    const sum = a => a.reduce((x, y) => x + y, 0) * 6e4;
+    const beginn = t.phaseStart - sum(t.phases.slice(0, t.idx)); // Pausen sind in phaseStart schon herausgerechnet
+    if (t.pausedAt) return Date.now() - t.pausedAt < 2 * 36e5 ? t : null;
+    return Date.now() - beginn < sum(t.phases) ? t : null;
+  } catch (e) { return null; }
+}
+const zumTimer = () => { history.replaceState(null, '', '#/timer'); dispatchEvent(new HashChangeEvent('hashchange')); };
 async function timerNotiz(title, body, laut = false) {
   try {
     if (!hasNotif() || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
@@ -784,9 +796,10 @@ function Timer({ st, api, taskId, neu }) {
     if (!neu || gestartet.current) return; gestartet.current = true;
     (async () => {
       const alt = JSON.parse(localStorage.getItem(TKEY) || 'null');
+      if (laufenderTimer() && (!taskId || alt.taskId === taskId)) { setT(alt); zumTimer(); return; } // läuft schon → einfach anzeigen
       if (alt?.sid) { try { await api.upsert('work_sessions', { id: alt.sid, ende_at: new Date().toISOString(), arbeit_min: arbeitMin(alt), abgebrochen: false }, 'sessions'); } catch (e) { } }
       await start(taskId || '');
-      history.replaceState(null, '', '#/timer'); // Neuladen setzt den Timer nicht wieder zurück
+      zumTimer(); // auch der Router weiß jetzt "#/timer" – Neuladen oder Zurückkehren setzt nichts zurück
     })();
   }, [neu]);
   // Phasenwechsel nachholen – auch mehrere auf einmal, falls die App länger im Hintergrund war
@@ -931,6 +944,7 @@ function Einstellungen({ st, api }) {
 function Main({ user }) {
   const [st, api] = useStore(user); const hash = useHash(); CTX.reloadStore = api.reload;
   const [route, a1, a2] = hash.replace(/^#\//, '').split('/');
+  useEffect(() => { if ((!location.hash || location.hash === '#/home') && laufenderTimer()) zumTimer(); }, []); // App neu geöffnet → direkt zur laufenden Phase
   useEffect(() => { const i = setInterval(() => applyNight(st.profile?.settings), 6e4); return () => clearInterval(i); }, [st.profile]);
   if (st.loading) return html`<div class="center"><${Bernd} mood="ruhe" size=${120} /><b>Bernd sortiert deine Daten …</b></div>`;
   if (st.error) return html`<div class="center"><${Bernd} mood="enttaeuscht" size=${120} /><b>Da ging was schief.</b><div class="card small">${st.error}</div><button class="btn small" onClick=${api.reload}>Nochmal versuchen</button></div>`;
