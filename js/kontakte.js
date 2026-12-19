@@ -1,5 +1,5 @@
 // Kontakte: rosa Deutschlandkarte mit Männchen + Adressbuch, verknüpft mit dem Geburtstagskalender.
-import { KARTE, proj, LAENDER } from './karte-de.js?v=23';
+import { KARTE, proj, LAENDER } from './karte-de.js?v=24';
 
 export function makeKontakte(C, M) {
   const { html, useState, useEffect, useMemo, useRef, sb, Icon, toast, go, fmtDate, addDays, dayStart, daysUntil } = C;

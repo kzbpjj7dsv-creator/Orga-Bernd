@@ -1,12 +1,12 @@
 import { h, render, useState, useEffect, useMemo, useRef, htm } from '../vendor/ui.js';
 import { createClient } from '../vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=23';
-import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=23';
-import { berndSVG } from './bernd.js?v=23';
-import { makeMehr } from './mehr.js?v=23';
-import { makeMehr2 } from './mehr2.js?v=23';
-import { planeWoche } from './planer.js?v=23';
-import { makeKontakte } from './kontakte.js?v=23';
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from '../config.js?v=24';
+import { APP_VERSION, MODULE_SEED, SHIFT_SEED, PRAESENZ_SEED, TEIL_SEED, SCHRITTE, FORMAT_CHECK, PRUEFUNGSFORM, TODO_LISTEN, EVENT_TYPEN, BERND } from './data.js?v=24';
+import { berndSVG } from './bernd.js?v=24';
+import { makeMehr } from './mehr.js?v=24';
+import { makeMehr2 } from './mehr2.js?v=24';
+import { planeWoche } from './planer.js?v=24';
+import { makeKontakte } from './kontakte.js?v=24';
 
 const html = htm.bind(h);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -308,7 +308,7 @@ function Home({ st }) {
     <div class="row" style="align-items:flex-end"><${Bernd} mood=${mood} size=${96} outfit=${st.profile?.bernd_outfit} /><div class="bubble">${berndLine(mood, set.bernd_frechheit)}</div></div>
   </div>
   <div class="content"><div class="split"><div class="col">
-    <a class="btn" href=${'#/timer' + (heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now)?.task_id ? '/' + heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now).task_id : '')}><${Icon} n="play" fill="currentColor" color="none" />Arbeitsphase starten</a>
+    <a class="btn" href=${'#/timer/start' + (heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now)?.task_id ? '/' + heute.find(e => e.typ === 'arbeitsphase' && e.task_id && e._e > now).task_id : '')}><${Icon} n="play" fill="currentColor" color="none" />Arbeitsphase starten</a>
     <div class="row"><div class="stat"><span class="small b">Heute gearbeitet</span><b>${Math.floor(minHeute / 60)}:${pad(minHeute % 60)} Std.</b></div>
       <div class="stat"><span class="small b">Studium</span><b>${cpDone} / 180 CP</b></div></div>
     <div class="between"><span class="h2">Heute</span><a class="small b" href="#/kalender">Kalender</a></div>
@@ -491,7 +491,7 @@ function TaskDetail({ t, teile = [], api }) {
       <label class="field">Abgabe am<input type="date" min="2024-01-01" max="2099-12-31" value=${t.abgabe ? isoDate(new Date(t.abgabe)) : ''} onChange=${e => save({ abgabe: e.target.value ? combine(e.target.value, t.abgabe ? hm(new Date(t.abgabe)) : '23:59').toISOString() : null })} /></label>
       <label class="field">Status<select value=${t.status} onChange=${e => save({ status: e.target.value })}><option value="offen">offen</option><option value="abgegeben">abgegeben</option><option value="bewertet">bewertet</option></select></label>
       <label class="field">Note dieser Leistung<input type="number" step="0.1" min="1" max="5" value=${t.note ?? ''} onChange=${e => save({ note: e.target.value === '' ? null : +e.target.value })} /></label>
-      <div class="row" style="padding-top:8px"><a class="btn small" style="flex:1" href=${'#/timer/' + t.id}>Arbeitsphase starten</a>
+      <div class="row" style="padding-top:8px"><a class="btn small" style="flex:1" href=${'#/timer/start/' + t.id}>Arbeitsphase starten</a>
         <button class="btn small ghost" onClick=${() => confirm('Aufgabe wirklich löschen?') && api.remove('tasks', t.id, 'tasks')}>Löschen</button></div>
     </div>`}
   </div>`;
@@ -675,8 +675,8 @@ function NullBock({ st }) {
   return html`<div class="hero"><${Back} to="#/aufgaben" label="Aufgaben" />
     <div class="row" style="align-items:flex-end"><${Bernd} mood="enttaeuscht" size=${96} /><div class="bubble">${t ? `Keine Lust auf „${t.titel}“? Verständlich. Kürzer wird sie davon nicht. Nimm wenigstens was Kleines.` : 'Nichts Dringendes offen. Gönn dir was. Ausnahmsweise.'}</div></div></div>
   <div class="content"><span class="h2">Bernds Alternativen für heute</span>
-    ${alts.map(([k, txt, min]) => html`<a class="card between" style="text-decoration:none;color:var(--text)" href=${'#/timer' + (t ? '/' + t.id : '')}><div class="col" style="gap:1px"><span class="tiny b" style="color:var(--accent)">${k}</span><span class="b" style="font-size:14px">${txt}</span></div><span class="chip">${min} Min.</span></a>`)}
-    ${t && html`<a class="btn" href=${'#/timer/' + t.id}>Ach, dann doch „${t.titel}“</a>`}</div>`;
+    ${alts.map(([k, txt, min]) => html`<a class="card between" style="text-decoration:none;color:var(--text)" href=${'#/timer/start' + (t ? '/' + t.id : '')}><div class="col" style="gap:1px"><span class="tiny b" style="color:var(--accent)">${k}</span><span class="b" style="font-size:14px">${txt}</span></div><span class="chip">${min} Min.</span></a>`)}
+    ${t && html`<a class="btn" href=${'#/timer/start/' + t.id}>Ach, dann doch „${t.titel}“</a>`}</div>`;
 }
 function Todos({ st, api }) {
   const [liste, setListe] = useState('studium'); const [txt, setTxt] = useState(''); const [due, setDue] = useState(''); const [wichtig, setWichtig] = useState(false);
@@ -738,9 +738,11 @@ function timerStatus(t) {
   if (t.pausedAt) return timerNotiz('⏸ Pausiert – Bernd', `${phasenName(t.idx)} angehalten, noch ${Math.ceil((len - (t.pausedAt - t.phaseStart)) / 6e4)} Min. übrig. Zum Fortsetzen antippen.`);
   return timerNotiz(`${t.idx % 2 === 0 ? '📚' : '☕'} ${phasenName(t.idx)} läuft – Bernd`, `Bis ${uhr(t.phaseStart + len)} Uhr (${t.phases[t.idx]} Min.) · Phase ${t.idx + 1} von ${t.phases.length}`);
 }
-function Timer({ st, api, taskId }) {
+function Timer({ st, api, taskId, neu }) {
   const rhythm = st.profile?.settings?.rhythmus || [45, 5, 45, 20, 45, 5];
-  const [t, setT] = useState(() => JSON.parse(localStorage.getItem(TKEY) || 'null'));
+  // Beim direkten Start ("Arbeitsphase starten") wird ein alter, noch laufender Timer nicht angezeigt, sondern gleich ersetzt.
+  const [t, setT] = useState(() => neu ? null : JSON.parse(localStorage.getItem(TKEY) || 'null'));
+  const gestartet = useRef(false);
   const [pick, setPick] = useState(taskId || '');
   const [pushOk, setPushOk] = useState(true);
   const [tk, tick] = useState(0);
@@ -756,19 +758,37 @@ function Timer({ st, api, taskId }) {
     if (plan) { timerPlanen(v); timerStatus(v); }
   };
   const offen = st.tasks.filter(x => x.status === 'offen');
-  const start = async () => {
-    const task = st.tasks.find(x => x.id === pick);
-    if (hasNotif() && Notification.permission === 'default') await Notification.requestPermission();
+  const start = async (id = pick) => {
+    const task = st.tasks.find(x => x.id === id);
+    try { if (hasNotif() && Notification.permission === 'default') await Notification.requestPermission(); } catch (e) { }
     const r = await api.upsert('work_sessions', { task_id: task?.id || null, module_id: task?.module_id || null, start_at: new Date().toISOString() }, 'sessions');
     save({ sid: r?.id, taskId: task?.id || null, phases: [...rhythm], idx: 0, phaseStart: Date.now(), pausedAt: null, workMin: 0 });
   };
+  // Gearbeitete Minuten eines Timers (auch eines alten, der im Hintergrund weitergelaufen ist)
+  const arbeitMin = x => {
+    let n = { ...x };
+    if (!n.pausedAt) while (Date.now() - n.phaseStart >= n.phases[n.idx] * 6e4) {
+      if (n.idx % 2 === 0) n.workMin += n.phases[n.idx];
+      n.phaseStart += n.phases[n.idx] * 6e4; n.idx = (n.idx + 1) % n.phases.length;
+    }
+    return n.workMin + (n.idx % 2 === 0 ? Math.floor(((n.pausedAt || Date.now()) - n.phaseStart) / 6e4) : 0);
+  };
   const finish = async (abgebrochen = false) => {
-    if (!t) return; let work = t.workMin;
-    if (t.idx % 2 === 0) work += Math.floor(((t.pausedAt || Date.now()) - t.phaseStart) / 6e4);
+    if (!t) return; const work = arbeitMin(t);
     save(null);
     if (t.sid) await api.upsert('work_sessions', { id: t.sid, ende_at: new Date().toISOString(), arbeit_min: work, abgebrochen }, 'sessions');
     toast(`${work} Minuten gearbeitet. Bernd ist ${work >= 45 ? 'stolz' : 'zufrieden'}.`);
   };
+  // Direktstart: alten Timer still abschließen, dann frisch mit Phase 1 (z. B. 45 Min.) beginnen
+  useEffect(() => {
+    if (!neu || gestartet.current) return; gestartet.current = true;
+    (async () => {
+      const alt = JSON.parse(localStorage.getItem(TKEY) || 'null');
+      if (alt?.sid) { try { await api.upsert('work_sessions', { id: alt.sid, ende_at: new Date().toISOString(), arbeit_min: arbeitMin(alt), abgebrochen: false }, 'sessions'); } catch (e) { } }
+      await start(taskId || '');
+      history.replaceState(null, '', '#/timer'); // Neuladen setzt den Timer nicht wieder zurück
+    })();
+  }, [neu]);
   // Phasenwechsel nachholen – auch mehrere auf einmal, falls die App länger im Hintergrund war
   useEffect(() => {
     if (!t || t.pausedAt) return;
@@ -786,11 +806,12 @@ function Timer({ st, api, taskId }) {
     if (live) timerNotiz(n.idx % 2 === 1 ? '☕ Pause! – Bernd' : '💪 Weiter geht’s – Bernd', `${phasenName(n.idx)}: ${n.phases[n.idx]} Min., bis ${uhr(n.phaseStart + n.phases[n.idx] * 6e4)} Uhr.`, true);
     else timerStatus(n);
   }, [tk, t]);
+  if (!t && neu) return html`<div class="center"><${Bernd} mood="zufrieden" size=${120} outfit=${st.profile?.bernd_outfit} /><b>Bernd stellt die Uhr auf ${rhythm[0]} Minuten …</b></div>`;
   if (!t) return html`<div class="hero"><${Back} label="Zurück" /><h1>Arbeitsphase</h1><span class="sub">Rhythmus: ${rhythm.join(' · ')} Min.</span></div>
     <div class="content"><div class="row" style="justify-content:center"><${Bernd} mood="zufrieden" size=${140} outfit=${st.profile?.bernd_outfit} /></div>
       <label class="card col"><span class="b small">Woran arbeitest du?</span><select class="input" value=${pick} onChange=${e => setPick(e.target.value)}><option value="">Ohne bestimmte Aufgabe</option>
         ${offen.map(x => html`<option value=${x.id}>${x.titel} · ${st.modules.find(m => m.id === x.module_id)?.code || ''}</option>`)}</select></label>
-      <button class="btn" onClick=${start}><${Icon} n="play" fill="currentColor" color="none" />Los geht’s</button>
+      <button class="btn" onClick=${() => start()}><${Icon} n="play" fill="currentColor" color="none" />Los geht’s</button>
       ${!pushOk && html`<a class="card small" href="#/einstellungen" style="color:var(--text)"><b>Push ist auf diesem Gerät noch aus.</b> Dann läuft die Zeit zwar weiter, aber Bernd kann dich bei gesperrtem Bildschirm nicht an Pausen erinnern. → Einstellungen → Benachrichtigungen aktivieren</a>`}
       <div class="card small">Die Arbeitsphase läuft weiter, auch wenn du die App schließt oder das iPhone sperrst. Auf dem Sperrbildschirm siehst du, bis wann die Phase geht, und bei jedem Wechsel meldet sich Bernd.</div></div>`;
   const len = t.phases[t.idx] * 6e4; const el = (t.pausedAt || Date.now()) - t.phaseStart; const rest = Math.max(0, len - el);
@@ -918,7 +939,7 @@ function Main({ user }) {
     home: () => html`<${Home} ...${P} />`, studium: () => html`<${Studium} ...${P} />`, semester: () => html`<${Semester} ...${P} s=${a1} />`,
     modul: () => html`<${Modul} ...${P} id=${a1} />`, kalender: () => html`<${Kalender} ...${P} datum=${a1} ansicht=${a2} />`, eintrag: () => html`<${Eintrag} ...${P} datum=${a1} />`,
     aufgaben: () => html`<${Aufgaben} ...${P} />`, todos: () => html`<${Todos} ...${P} />`, nullbock: () => html`<${NullBock} ...${P} />`,
-    timer: () => html`<${Timer} ...${P} taskId=${a1} />`, mehr: () => html`<${Mehr} />`, einstellungen: () => html`<${Einstellungen} ...${P} />`,
+    timer: () => html`<${Timer} ...${P} neu=${a1 === 'start'} taskId=${a1 === 'start' ? a2 : a1} />`, mehr: () => html`<${Mehr} />`, einstellungen: () => html`<${Einstellungen} ...${P} />`,
     finanzen: () => html`<${M.Finanzen} />`, buchung: () => html`<${M.Buchung} />`, stipendium: () => html`<${M.Stipendium} />`, steuern: () => html`<${M.Steuern} ...${P} />`,
     nachschlagen: () => html`<${M.Nachschlagen} />`, dokument: () => html`<${M.Dokument} id=${a1} />`, urlaube: () => html`<${M.Urlaube} />`, urlaub: () => html`<${M.Urlaub} id=${a1} />`,
     dozierende: () => html`<${M.Dozierende} ...${P} />`, dozent: () => html`<${M.Kleiderschrank} ...${P} id=${a1} />`, teil: () => html`<${Teil} ...${P} id=${a1} />`, outfits: () => html`<${M.Outfits} ...${P} />`,
